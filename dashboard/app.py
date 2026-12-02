@@ -60,9 +60,12 @@ def formato_importe(valor: float, decimales: int = 2) -> str:
 
 
 def formato_porcentaje(valor: float | None) -> str:
-    """None se muestra como raya, no como 0 %: un 0 % afirma algo falso."""
+    """Sin denominador se muestra «Sin datos», que es el literal del contrato.
+
+    Nunca 0 %: un 0 % afirma que se midió y salió cero.
+    """
     if valor is None:
-        return "—"
+        return config.ETIQUETA_SIN_DATOS
     return "{:.2f} %".format(valor).replace(".", ",")
 
 
@@ -205,6 +208,25 @@ if pedidos_sel.empty:
 
 pct_tardias, excluidas = metrics.pct_entregas_tardias(pedidos_sel)
 importe = metrics.importe_pagos(pagos_sel)
+con_pago, sin_pago = metrics.cobertura_de_pagos(pedidos_sel, pagos_sel)
+
+# Tres situaciones distintas que un 0 confundiría, según el contrato.
+if pedidos_sel.empty:
+    texto_importe = config.ETIQUETA_SIN_DATOS
+    ayuda_importe = "No hay pedidos en la selección."
+elif importe is None:
+    texto_importe = config.ETIQUETA_NO_DISPONIBLE
+    ayuda_importe = (
+        "Ninguno de los {} pedidos seleccionados tiene registro de pago, así "
+        "que el importe no se conoce. No es cero."
+        .format(formato_entero(len(pedidos_sel))))
+else:
+    texto_importe = formato_importe(importe, decimales=0)
+    ayuda_importe = (
+        "Suma de la tabla de pagos de los pedidos seleccionados, en reales "
+        "brasileños. Importe exacto: {} BRL. Son los registros disponibles, "
+        "no la totalidad cobrada: no es beneficio, ni ingresos de Olist, ni "
+        "facturación contable.".format(formato_importe(importe)))
 
 c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Pedidos entregados",
@@ -220,23 +242,23 @@ c3.metric("Repiten compra",
 c4.metric("{} ({})".format(config.ETIQUETA_IMPORTE, config.MONEDA),
           # Sin decimales: en la cifra de cabecera los centavos son ruido.
           # El valor exacto va en la ayuda, para poder conciliar.
-          formato_importe(importe, decimales=0),
-          help="Suma de la tabla de pagos de los pedidos seleccionados, en "
-               "reales brasileños. Importe exacto: {} BRL. "
-               "No es beneficio, ni ingresos de Olist, ni facturación "
-               "contable.".format(formato_importe(importe)))
+          texto_importe, help=ayuda_importe)
 c5.metric("Entregas tardías",
           formato_porcentaje(pct_tardias),
           help="Pedidos entregados después del día estimado. Se comparan "
                "días naturales: entregar el día estimado no es retraso.")
 
-if excluidas:
-    st.caption(
-        "ⓘ {} pedido(s) quedan fuera del cálculo de retraso por fechas "
-        "ausentes o incoherentes, sobre {} en la selección."
-        .format(formato_entero(excluidas),
-                formato_entero(len(pedidos_sel)))
-    )
+if not pedidos_sel.empty:
+    # El contrato pide la cobertura a la vista, no solo cuando falta algo:
+    # un importe sin cobertura se lee como la totalidad cobrada.
+    partes = ["importe sobre **{}** de **{}** pedidos con registro de pago"
+              .format(formato_entero(con_pago),
+                      formato_entero(len(pedidos_sel)))]
+    if excluidas:
+        partes.append("**{}** fuera del cálculo de retraso por fechas "
+                      "ausentes o incoherentes"
+                      .format(formato_entero(excluidas)))
+    st.caption("ⓘ Cobertura: " + " · ".join(partes) + ".")
 
 st.divider()
 

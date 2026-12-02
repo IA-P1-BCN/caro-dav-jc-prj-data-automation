@@ -88,6 +88,12 @@ MONEDA = "BRL"
 POBLACION = "delivered"
 ETIQUETA_SIN_CATEGORIA = "Sin categoría"   # literal del contrato
 
+# Los dos huecos del contrato, que no son lo mismo:
+#   «Sin datos»      no hay denominador, o no hay selección
+#   «No disponible»  hay pedidos, pero ningún registro de pago
+ETIQUETA_SIN_DATOS = "Sin datos"
+ETIQUETA_NO_DISPONIBLE = "No disponible"
+
 # Los dos grupos del gráfico de clientes. Aquí y no en cada módulo, para que
 # el cálculo y la leyenda no puedan dejar de coincidir.
 GRUPO_UNA_COMPRA = "Una compra"

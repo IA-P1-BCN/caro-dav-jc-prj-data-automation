@@ -159,7 +159,9 @@ def test_una_salida_sin_filas_no_inventa_cifras():
 
         assert metrics.n_pedidos(pedidos) == 0
         assert metrics.pct_repiten(pedidos) is None
-        assert metrics.importe_pagos(pagos) == 0.0
+        # Una salida sin filas no tiene registros de pago, así que el importe
+        # no se conoce: no es cero.
+        assert metrics.importe_pagos(pagos) is None
         assert metrics.pct_entregas_tardias(pedidos) == (None, 0)
 
 
@@ -230,6 +232,44 @@ def test_unir_articulos_y_pagos_infla_el_importe():
     assert correcto == 1463.00
     assert inflado == 1628.00
     assert inflado > correcto
+
+
+def test_sin_registros_de_pago_el_importe_no_es_cero():
+    """Contrato: «Si hay pedidos pero ningún registro de pago, el importe
+    SHALL mostrarse «No disponible», no 0».
+
+    En Olist real hay exactamente un pedido entregado sin pagos, así que
+    basta con filtrar por su fecha y su estado para llegar aquí.
+    """
+    tres = cargar()
+    pedidos = metrics.filtrar_pedidos(tres["pedidos"])
+    sin_pagos = tres["pagos"].iloc[0:0]
+
+    assert metrics.n_pedidos(pedidos) == 10
+    assert metrics.importe_pagos(sin_pagos) is None
+    assert metrics.cobertura_de_pagos(pedidos, sin_pagos) == (0, 10)
+
+
+def test_registros_que_suman_cero_si_valen_cero():
+    """Contrato: «Si hay registros cuya suma conocida es cero, SHALL
+    mostrarse 0.00 BRL». Cero no es ausencia."""
+    pedidos, _, pagos = seleccionar()
+    pagos["importe"] = 0.00
+
+    assert metrics.importe_pagos(pagos) == 0.0
+    assert metrics.cobertura_de_pagos(pedidos, pagos) == (10, 0)
+
+
+def test_la_cobertura_cuenta_los_pedidos_con_y_sin_pago():
+    pedidos, _, pagos = seleccionar()
+    assert metrics.cobertura_de_pagos(pedidos, pagos) == (10, 0)
+
+    # Se quitan los pagos de O10: un pedido queda sin registro, y el importe
+    # baja, pero el pedido sigue contando como pedido y como persona.
+    recortados = pagos[pagos["pedido"] != "O10"]
+    assert metrics.cobertura_de_pagos(pedidos, recortados) == (9, 1)
+    assert metrics.importe_pagos(recortados) == 1342.00
+    assert metrics.n_pedidos(pedidos) == 10
 
 
 def test_importe_de_productos_excluye_flete_y_pagos():
@@ -327,7 +367,8 @@ def test_seleccion_vacia_no_inventa_porcentajes():
     assert metrics.n_pedidos(pedidos) == 0
     assert metrics.n_personas(pedidos) == 0
     assert metrics.pct_repiten(pedidos) is None
-    assert metrics.importe_pagos(pagos) == 0.0
+    assert metrics.importe_pagos(pagos) is None
+    assert metrics.cobertura_de_pagos(pedidos, pagos) == (0, 0)
     assert metrics.pct_entregas_tardias(pedidos) == (None, 0)
     assert metrics.clientes_una_vs_repetidores(pedidos).empty
     assert metrics.pagos_por_estado(pedidos, pagos).empty
@@ -345,7 +386,7 @@ def test_sin_estados_seleccionados_no_queda_nada():
 
     assert metrics.n_pedidos(pedidos) == 0
     assert metrics.pct_repiten(pedidos) is None
-    assert metrics.importe_pagos(pagos) == 0.0
+    assert metrics.importe_pagos(pagos) is None
 
 
 def test_sin_filtro_de_estado_entran_todos():

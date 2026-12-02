@@ -97,17 +97,37 @@ def pct_repiten(pedidos_sel: pd.DataFrame) -> float | None:
     return 100.0 * float((por_persona >= 2).sum()) / float(len(por_persona))
 
 
-def importe_pagos(pagos_sel: pd.DataFrame) -> float:
+def importe_pagos(pagos_sel: pd.DataFrame) -> float | None:
     """4. Importe registrado en pagos, en BRL, de los pedidos seleccionados.
 
     `pagos_sel` ya viene restringido por `restringir_por_pedidos`. Se suma la
     tabla de pagos tal cual: una fila por pago, cada pago contado una vez.
+    Las cuotas no multiplican nada: un pago de 120,00 en tres cuotas aporta
+    120,00.
+
+    Devuelve None cuando no hay **ningún** registro de pago, porque el
+    contrato distingue dos situaciones que un 0 confundiría: «no hay
+    registros» y «los registros suman cero». Olist real tiene un pedido
+    entregado sin pagos, así que el caso es alcanzable.
 
     No es beneficio, ni ingresos de Olist, ni facturación contable.
     """
     if pagos_sel.empty:
-        return 0.0
+        return None
     return round(float(pagos_sel["importe"].sum()), 2)
+
+
+def cobertura_de_pagos(pedidos_sel: pd.DataFrame,
+                       pagos_sel: pd.DataFrame) -> tuple[int, int]:
+    """Pedidos con registro de pago y sin él, dentro de la selección.
+
+    El contrato pide mostrarlo junto al indicador monetario: un importe sin
+    su cobertura se lee como la totalidad cobrada, y no lo es.
+    """
+    if pedidos_sel.empty:
+        return 0, 0
+    con_registro = int(pedidos_sel["pedido"].isin(set(pagos_sel["pedido"])).sum())
+    return con_registro, len(pedidos_sel) - con_registro
 
 
 def pct_entregas_tardias(pedidos_sel: pd.DataFrame) -> tuple[float | None, int]:
