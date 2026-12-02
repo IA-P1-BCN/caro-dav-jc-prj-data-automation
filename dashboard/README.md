@@ -172,7 +172,7 @@ La imagen no lleva las pruebas: una imagen de ejecución no tiene por qué. Y
 corre como usuario `panel`, no como root, así que `-p no:cacheprovider` evita
 que pytest intente escribir su caché en `/app`.
 
-61 pruebas, solo necesitan pandas y las fixtures. Los valores esperados están
+67 pruebas, solo necesitan pandas y las fixtures. Los valores esperados están
 calculados a mano en [`fixtures/README.md`](fixtures/README.md): ninguno lo
 produce la función que se está probando.
 
