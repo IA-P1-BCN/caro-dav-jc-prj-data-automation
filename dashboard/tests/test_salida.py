@@ -172,8 +172,8 @@ def test_las_fixtures_se_leen_sin_bloqueos_ni_advertencias():
     assert salida["fecha_datos"]
 
 
-def test_una_advertencia_no_bloquea():
-    """Un estado distinto de `delivered` se cuenta y se enseña, no bloquea."""
+def test_un_pedido_no_entregado_bloquea():
+    """Nueve entregados y uno enviado no son «10 pedidos entregados»."""
     with tempfile.TemporaryDirectory() as temporal:
         carpeta = ayudas.copiar_fixtures(temporal)
         ruta = carpeta / config.ARCHIVOS["pedidos"]
@@ -182,10 +182,32 @@ def test_una_advertencia_no_bloquea():
             .replace("O01,P1,SP,delivered", "O01,P1,SP,shipped"),
             encoding="utf-8")
 
+        try:
+            tablas.leer_salida(carpeta)
+        except tablas.SalidaInvalida as error:
+            assert "pedidos_fuera_de_delivered: 1" in str(error)
+        else:
+            raise AssertionError("tendría que haber bloqueado")
+
+
+def test_una_advertencia_no_bloquea():
+    """Unas cuotas a cero se cuentan y se enseñan, pero no bloquean.
+
+    El contrato solo pide advertirlas, y no falsean ninguna cifra: el importe
+    no se multiplica por las cuotas.
+    """
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        ruta = carpeta / config.ARCHIVOS["pagos"]
+        ruta.write_text(
+            ruta.read_text(encoding="utf-8")
+            .replace("credit_card,1,100.00", "credit_card,0,100.00"),
+            encoding="utf-8")
+
         salida = tablas.leer_salida(carpeta)
 
-    assert salida["advertencias"] == {"pedidos_fuera_de_delivered": 1}
-    assert len(salida["tablas"]["pedidos"]) == 10
+    assert salida["advertencias"] == {"pagos_con_cuotas_cero": 1}
+    assert len(salida["tablas"]["pagos"]) == 11
 
 
 # ---------------------------------------------------------------------------

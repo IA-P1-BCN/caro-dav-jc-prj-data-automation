@@ -211,11 +211,14 @@ def revisar_salida(tablas: dict[str, pd.DataFrame]) -> tuple[dict, dict]:
     if sin_articulos:
         bloqueos["pedidos_sin_articulos"] = sin_articulos
 
-    # El contrato fija la población en `delivered`. Un estado distinto no
-    # duplica ni pierde nada: se cuenta y se enseña.
+    # El contrato: «La población inicial de las tres salidas SHALL contener
+    # exclusivamente pedidos `delivered`». Bloquea, no avisa: el indicador se
+    # llama «Pedidos entregados», así que contar uno enviado hace falsa la
+    # propia etiqueta. Con nueve entregados y uno enviado decía «10 pedidos
+    # entregados», que es exactamente una métrica falsa.
     fuera = int((tablas["pedidos"]["estado_pedido"] != config.POBLACION).sum())
     if fuera:
-        avisos["pedidos_fuera_de_" + config.POBLACION] = fuera
+        bloqueos["pedidos_fuera_de_" + config.POBLACION] = fuera
 
     # «payment_installments … Mayor o igual que cero; cero se advierte».
     cuotas_cero = int((tablas["pagos"]["cuotas"] == 0).sum())

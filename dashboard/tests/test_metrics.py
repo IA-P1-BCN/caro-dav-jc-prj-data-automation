@@ -63,11 +63,18 @@ def test_la_poblacion_de_las_fixtures_es_delivered():
     assert set(tres["pedidos"]["estado_pedido"]) == {config.POBLACION}
 
 
-def test_se_avisa_de_un_pedido_fuera_de_la_poblacion():
-    """`order_status` es obligatoria y vale exactamente `delivered`."""
+def test_un_pedido_fuera_de_la_poblacion_bloquea():
+    """El indicador se llama «Pedidos entregados».
+
+    Con nueve entregados y uno enviado, contarlos todos daría «10 pedidos
+    entregados»: la etiqueta sería falsa. Lo señaló David al revisar, y el
+    contrato dice que las tres salidas contienen exclusivamente `delivered`.
+    """
     tres = cargar()
     tres["pedidos"].loc[0, "estado_pedido"] = "shipped"
-    assert tablas.revisar_salida(tres) == ({}, {"pedidos_fuera_de_delivered": 1})
+
+    assert tablas.revisar_salida(tres) == (
+        {"pedidos_fuera_de_delivered": 1}, {})
 
 
 def test_se_avisa_de_las_cuotas_cero():
