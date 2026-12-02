@@ -54,7 +54,11 @@ ARTICULOS = {
     "articulo": "order_item_id",
     "producto": "product_id",
     "vendedor": "seller_id",
-    "categoria": "product_category_name_english",
+    # Las dos categorías son columnas obligatorias del contrato, y no son
+    # intercambiables: se AGRUPA por la original y se ETIQUETA con la
+    # traducción. «No agrupar por etiqueta traducida», dice el contrato.
+    "categoria_original": "product_category_name",
+    "categoria_traducida": "product_category_name_english",
     "precio": "price",
     "flete": "freight_value",
 }
@@ -82,7 +86,7 @@ CLAVES = {
 # Etiquetas y unidades que la interfaz muestra explícitamente (T08).
 MONEDA = "BRL"
 POBLACION = "delivered"
-ETIQUETA_SIN_CATEGORIA = "(sin categoría)"
+ETIQUETA_SIN_CATEGORIA = "Sin categoría"   # literal del contrato
 
 # Los dos grupos del gráfico de clientes. Aquí y no en cada módulo, para que
 # el cálculo y la leyenda no puedan dejar de coincidir.

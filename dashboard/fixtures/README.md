@@ -18,7 +18,8 @@ Cada fila existe para poner a prueba una regla del contrato (#1):
 | Pedido con 2 artículos y 2 pagos | `O01` | el importe de pagos se cuenta **una vez** (165,00), no cuatro |
 | Entrega el mismo día estimado, a las 23:50 | `O08` | comparar **días naturales**: no es retraso |
 | Sin fecha de entrega | `O07` | sale del cálculo de retraso y se cuenta como excluido |
-| Categoría vacía | `O05` | no desaparece: se etiqueta, no se borra |
+| Sin categoría original ni traducción | `O05` | no desaparece: se agrupa aparte y se etiqueta «Sin categoría» |
+| Categoría original sin traducción | `O08`, `pc_gamer` | se agrupa por el portugués y se etiqueta con él; **no** se funde con la anterior |
 | Tres estados de cliente | SP, RJ, MG | el filtro de estado tiene algo que filtrar |
 
 ## Totales calculados a mano
@@ -36,6 +37,25 @@ Para la selección completa (todas las fechas, todos los estados):
 | Entregas tardías | 3 de 9 = 33,33 % (1 excluida) |
 
 Las tardías son `O03`, `O05` y `O09`. `O08` no cuenta.
+
+## Importe de productos por categoría
+
+Se agrupa por la categoría **original**, y la etiqueta es la traducción
+cuando existe. `pc_gamer` es una categoría real de Olist sin traducir.
+
+| Categoría original | Etiqueta | Importe |
+| :--- | :--- | ---: |
+| `esporte_lazer` | sports_leisure | 390,00 |
+| `relogios_presentes` | watches_gifts | 280,00 |
+| `cama_mesa_banho` | bed_bath_table | 260,00 |
+| `informatica_acessorios` | computers_accessories | 150,00 |
+| `pc_gamer` | pc_gamer | 120,00 |
+| `beleza_saude` | health_beauty | 70,00 |
+| *(vacía)* | Sin categoría | 60,00 |
+
+Suman 1.330,00, igual que el total de productos. Si se agrupara por la
+etiqueta traducida, `pc_gamer` y la categoría vacía caerían en el mismo
+grupo y sumarían 180,00: dos cosas distintas en una sola barra.
 
 **La trampa del grano, con números:** si se unen `articulos` y `pagos` por
 `order_id`, el pedido `O01` pasa de 1 a 4 filas y su importe de 165,00 a

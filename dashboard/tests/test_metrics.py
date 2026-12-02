@@ -286,7 +286,7 @@ def test_el_filtro_de_estado_es_el_del_cliente():
     # El ranking de vendedores se restringe por el estado del CLIENTE, aunque
     # los vendedores S04 y S05 estén en otra parte.
     ranking = metrics.importe_productos_por(articulos, "vendedores")
-    assert sorted(ranking["vendedor"]) == ["S04", "S05"]
+    assert sorted(ranking["grupo"]) == ["S04", "S05"]
 
 
 # ---------------------------------------------------------------------------
@@ -391,14 +391,20 @@ def test_ranking_de_vendedores_y_categorias():
     _, articulos, _ = seleccionar()
 
     vendedores = metrics.importe_productos_por(articulos, "vendedores")
-    assert list(vendedores["vendedor"]) == ["S04", "S02", "S03", "S05",
-                                            "S01", "S06"]
+    assert list(vendedores["grupo"]) == ["S04", "S02", "S03", "S05",
+                                         "S01", "S06"]
+    assert list(vendedores["etiqueta"]) == list(vendedores["grupo"])
     assert list(vendedores["importe"]) == [390.0, 280.0, 210.0, 190.0,
                                            150.0, 110.0]
 
     categorias = metrics.importe_productos_por(articulos, "categorias")
-    assert list(categorias["importe"]) == [390.0, 280.0, 260.0, 190.0,
-                                           150.0, 60.0]
+    assert list(categorias["etiqueta"]) == [
+        "sports_leisure", "watches_gifts", "bed_bath_table",
+        "computers_accessories", "pc_gamer", "health_beauty",
+        config.ETIQUETA_SIN_CATEGORIA,
+    ]
+    assert list(categorias["importe"]) == [390.0, 280.0, 260.0, 150.0,
+                                           120.0, 70.0, 60.0]
 
 
 # ---------------------------------------------------------------------------
@@ -444,8 +450,56 @@ def test_la_categoria_ausente_se_etiqueta_y_no_se_pierde():
     _, articulos, _ = seleccionar()
     categorias = metrics.importe_productos_por(articulos, "categorias")
 
-    sin_categoria = categorias[
-        categorias["categoria"] == config.ETIQUETA_SIN_CATEGORIA]
+    sin_categoria = categorias[categorias["grupo"].isna()]
     assert len(sin_categoria) == 1
+    assert sin_categoria["etiqueta"].iloc[0] == config.ETIQUETA_SIN_CATEGORIA
     assert float(sin_categoria["importe"].iloc[0]) == 60.00
     assert round(float(categorias["importe"].sum()), 2) == 1330.00
+
+
+def test_la_categoria_sin_traduccion_se_etiqueta_en_portugues():
+    """`pc_gamer` existe en Olist y no tiene traducción.
+
+    El contrato: «Si existe categoría original sin traducción, SHALL
+    conservarse y usarse el portugués como etiqueta».
+    """
+    _, articulos, _ = seleccionar()
+    categorias = metrics.importe_productos_por(articulos, "categorias")
+
+    fila = categorias[categorias["grupo"] == "pc_gamer"]
+    assert len(fila) == 1
+    assert fila["etiqueta"].iloc[0] == "pc_gamer"
+    assert float(fila["importe"].iloc[0]) == 120.00
+
+
+def test_no_se_funden_la_categoria_sin_traducir_y_la_ausente():
+    """La regresión que corrige este bloque.
+
+    Agrupando por la etiqueta traducida, `pc_gamer` (sin traducción) y el
+    artículo sin categoría caían en el mismo grupo y sumaban 180,00, mezclando
+    cosas distintas. Agrupando por la categoría original son dos grupos.
+    """
+    _, articulos, _ = seleccionar()
+    categorias = metrics.importe_productos_por(articulos, "categorias")
+
+    sin_traducir = categorias[categorias["grupo"] == "pc_gamer"]
+    sin_categoria = categorias[categorias["grupo"].isna()]
+
+    assert len(sin_traducir) == 1
+    assert len(sin_categoria) == 1
+    assert float(sin_traducir["importe"].iloc[0]) == 120.00
+    assert float(sin_categoria["importe"].iloc[0]) == 60.00
+
+
+def test_en_un_empate_la_categoria_ausente_va_despues():
+    """Desempate del contrato: «categoría ausente al final de empates»."""
+    _, articulos, _ = seleccionar()
+    # Se igualan a 60,00 `beleza_saude` y el artículo sin categoría, para
+    # provocar el empate que el contrato manda desempatar.
+    articulos.loc[articulos["categoria_original"] == "beleza_saude",
+                  "precio"] = 60.00
+    categorias = metrics.importe_productos_por(articulos, "categorias")
+
+    empate = categorias[categorias["importe"] == 60.00]
+    assert list(empate["etiqueta"]) == ["health_beauty",
+                                        config.ETIQUETA_SIN_CATEGORIA]

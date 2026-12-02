@@ -284,11 +284,12 @@ with derecha:
         horizontal=True, label_visibility="collapsed", key="dimension",
     )
     st.caption("Importe de **productos** ({}), sin flete y sin el importe "
-               "pagado. Diez primeros".format(config.MONEDA))
+               "pagado. Solo los diez primeros: no es el total del "
+               "marketplace. La tabla completa está debajo"
+               .format(config.MONEDA))
     ranking = metrics.importe_productos_por(articulos_sel, dimension)
-    columna_nombre = "vendedor" if dimension == "vendedores" else "categoria"
     st.plotly_chart(
-        charts.grafico_top_importe(ranking, columna_nombre, paleta),
+        charts.grafico_top_importe(ranking, paleta),
         use_container_width=True, key="g_ranking")
 
 
@@ -300,11 +301,19 @@ with st.expander("Tabla completa · {} fila(s)".format(len(ranking))):
     if ranking.empty:
         st.write("Sin datos en la selección.")
     else:
-        tabla = ranking.rename(columns={
-            columna_nombre: "Vendedor" if dimension == "vendedores"
-            else "Categoría",
-            "importe": "Importe de productos ({})".format(config.MONEDA),
-        })
+        columna_importe = "Importe de productos ({})".format(config.MONEDA)
+        if dimension == "vendedores":
+            tabla = (ranking[["etiqueta", "importe"]]
+                     .rename(columns={"etiqueta": "Vendedor",
+                                      "importe": columna_importe}))
+        else:
+            # Las dos columnas: la etiqueta es lo que se lee, y la categoría
+            # original es la clave por la que se agrupó. Mostrar solo la
+            # etiqueta haría imposible conciliar con el origen.
+            tabla = (ranking[["etiqueta", "grupo", "importe"]]
+                     .rename(columns={"etiqueta": "Categoría",
+                                      "grupo": "Categoría original",
+                                      "importe": columna_importe}))
         st.dataframe(tabla, use_container_width=True, hide_index=True)
         st.download_button(
             "Descargar en CSV",

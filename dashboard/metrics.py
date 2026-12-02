@@ -196,26 +196,61 @@ def importe_productos_por(articulos_sel: pd.DataFrame,
                           dimension: str) -> pd.DataFrame:
     """Gráfico 4, eje vendedores/categorías. Importe de PRODUCTOS.
 
-    Usa `precio`: no el flete, y no el importe pagado (contrato #1 y T08).
-    `dimension` es "vendedores" o "categorias".
+    Usa `precio`: no el flete, y no el importe pagado.
 
-    Desempate determinista: importe descendente y, a igualdad, nombre
-    ascendente. Las categorías ausentes se etiquetan, no se borran.
+    `dimension` es "vendedores" o "categorias". Devuelve tres columnas:
+    `grupo` (la clave por la que se agrupa), `etiqueta` (lo que se escribe
+    en pantalla) e `importe`.
+
+    Para categorías, la clave es la **categoría original en portugués**, no
+    la traducción: el contrato dice «No agrupar por etiqueta traducida». Si
+    se agrupara por la traducción, todas las categorías sin traducir caerían
+    en un mismo montón junto a las que no tienen categoría, sumando importes
+    de cosas distintas. La etiqueta es la traducción cuando existe, el
+    portugués cuando no, y «Sin categoría» cuando no hay categoría original.
+
+    Desempate: importe descendente; a igualdad, clave ascendente y la
+    categoría ausente al final.
     """
-    columna = {"vendedores": "vendedor", "categorias": "categoria"}[dimension]
+    if dimension == "vendedores":
+        clave, columna_etiqueta = "vendedor", None
+    elif dimension == "categorias":
+        clave, columna_etiqueta = "categoria_original", "categoria_traducida"
+    else:
+        raise ValueError("dimensión desconocida: {!r}".format(dimension))
 
     if articulos_sel.empty:
-        return pd.DataFrame({columna: [], "importe": []})
+        return pd.DataFrame({"grupo": [], "etiqueta": [], "importe": []})
 
     datos = articulos_sel.copy()
-    if columna == "categoria":
-        datos["categoria"] = (datos["categoria"]
-                              .replace("", pd.NA)
-                              .fillna(ETIQUETA_SIN_CATEGORIA))
+    # Para agrupar, un texto vacío y un nulo son lo mismo.
+    datos[clave] = datos[clave].replace("", pd.NA)
+    if columna_etiqueta is not None:
+        datos[columna_etiqueta] = datos[columna_etiqueta].replace("", pd.NA)
 
-    agregado = (datos.groupby(columna, dropna=False)["precio"]
+    agregado = (datos.groupby(clave, dropna=False)["precio"]
                 .sum().round(2).reset_index()
-                .rename(columns={"precio": "importe"}))
-    return (agregado.sort_values(["importe", columna],
-                                 ascending=[False, True])
+                .rename(columns={clave: "grupo", "precio": "importe"}))
+
+    if columna_etiqueta is None:
+        agregado["etiqueta"] = agregado["grupo"].astype(str)
+    else:
+        traducciones = (datos.dropna(subset=[clave])
+                        .groupby(clave)[columna_etiqueta].first().to_dict())
+
+        def etiquetar(grupo):
+            if pd.isna(grupo):
+                return ETIQUETA_SIN_CATEGORIA
+            traducida = traducciones.get(grupo)
+            return str(grupo) if pd.isna(traducida) else str(traducida)
+
+        agregado["etiqueta"] = agregado["grupo"].map(etiquetar)
+
+    # La bandera hace que la categoría ausente quede al final de cada empate,
+    # y no solo al final de la tabla.
+    agregado["_ausente"] = agregado["grupo"].isna()
+    agregado = agregado.sort_values(["importe", "_ausente", "grupo"],
+                                    ascending=[False, True, True],
+                                    na_position="last")
+    return (agregado[["grupo", "etiqueta", "importe"]]
             .reset_index(drop=True))

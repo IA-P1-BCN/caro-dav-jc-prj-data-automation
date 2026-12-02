@@ -255,14 +255,19 @@ def grafico_pedidos_mes(datos: pd.DataFrame, paleta: dict,
 # 4. Vendedores / categorías: importe de productos
 # ---------------------------------------------------------------------------
 
-def grafico_top_importe(datos: pd.DataFrame, columna: str, paleta: dict,
+def grafico_top_importe(datos: pd.DataFrame, paleta: dict,
                         altura: int = 300) -> go.Figure:
-    """Los diez primeros por importe de productos. La tabla completa va aparte."""
+    """Los diez primeros por importe de productos. La tabla completa va aparte.
+
+    Se dibuja la columna `etiqueta`, que ya trae la traducción cuando existe
+    y el portugués cuando no. La agrupación la hizo `metrics` por la
+    categoría original, que no es lo mismo.
+    """
     if datos.empty:
         return _sin_datos(paleta, altura)
 
     return _barras_rankeadas(
-        datos.head(10), columna, "importe", paleta, altura,
+        datos.head(10), "etiqueta", "importe", paleta, altura,
         formato_etiqueta=lambda v: "{:,.0f}".format(v).replace(",", "."),
         sufijo_hover=" BRL en productos",
     )
