@@ -1,0 +1,10 @@
+# Credentials
+.env
+.env.bak.*
+
+# Dataset (distributed as a GitHub release, see docs/data-provenance.md)
+data/raw/
+*.zip
+
+# OS / editor
+.DS_Store
