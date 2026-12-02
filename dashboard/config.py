@@ -89,6 +89,21 @@ CLAVES = {
     "pagos": ["pedido", "secuencia"],
 }
 
+# Columnas que el contrato marca como no nulas. Un campo obligatorio vacío
+# bloquea la salida: no es un nulo, es un dato que falta. Y pasa callado si no
+# se comprueba — un `customer_unique_id` vacío se cuenta como una persona más
+# y cambia el porcentaje de repetición.
+#
+# Las dos categorías de `articulos` no están aquí: el contrato las declara
+# nulables, y un artículo sin categoría se agrupa aparte.
+OBLIGATORIAS = {
+    "pedidos": ["pedido", "persona", "estado_cliente", "estado_pedido",
+                "fecha_compra"],
+    "articulos": ["pedido", "articulo", "producto", "vendedor", "precio",
+                  "flete"],
+    "pagos": ["pedido", "secuencia", "tipo", "cuotas", "importe"],
+}
+
 # Columnas numéricas y su regla, tal como las fija el contrato. Se comprueban
 # antes de convertirlas, leyendo el texto del CSV: así se detecta un importe
 # con tres decimales o con separador de miles, que al convertirlo a número se

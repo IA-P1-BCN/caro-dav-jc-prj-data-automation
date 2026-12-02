@@ -62,15 +62,60 @@ def _numero_valido(texto: str, tipo: str, ubicacion: str):
     return float(texto) if tipo == "dinero" else int(texto)
 
 
+def _ubicacion(ruta: Path, posicion: int, columna: str) -> str:
+    """Donde está el problema. El registro 1 es la cabecera."""
+    return "{}, registro {}, columna {}".format(ruta.name, posicion, columna)
+
+
+def _comprobar_obligatorias(tabla: pd.DataFrame, clave: str,
+                            ruta: Path) -> None:
+    """Un campo obligatorio vacío bloquea: es un dato que falta, no un nulo."""
+    for columna in config.OBLIGATORIAS[clave]:
+        vacias = tabla[columna].astype(str).str.strip() == ""
+        if vacias.any():
+            posicion = int(vacias.to_numpy().argmax()) + 2
+            raise SalidaInvalida(
+                "{}: la columna es obligatoria y viene vacía. Tratarla como "
+                "un valor más alteraría las cifras sin avisar.".format(
+                    _ubicacion(ruta, posicion, columna)))
+
+
+def _convertir_fechas(tabla: pd.DataFrame, clave: str,
+                      ruta: Path) -> pd.DataFrame:
+    """Convierte las fechas y bloquea las que no se pueden interpretar.
+
+    El contrato: «Una fecha no vacía pero imposible de interpretar SHALL
+    bloquear publicación». Sin esta comprobación, un texto que no es una
+    fecha quedaba como nulo y se mezclaba con las ausencias legítimas: una
+    fecha de entrega ilegible salía del cálculo de retrasos y el porcentaje
+    pasaba de 33,33 % a 25,00 % sin que nada lo dijera.
+    """
+    for columna in config.FECHAS[clave]:
+        texto = tabla[columna].astype(str)
+        convertida = pd.to_datetime(texto,
+                                    format=config.FORMATO_FECHA_CSV,
+                                    errors="coerce")
+        ilegibles = convertida.isna() & (texto.str.strip() != "")
+        if ilegibles.any():
+            posicion = int(ilegibles.to_numpy().argmax()) + 2
+            valor = texto.iloc[posicion - 2]
+            raise SalidaInvalida(
+                "{}: «{}» no es una fecha con el formato del contrato "
+                "({}). No se trata como ausente, porque eso cambiaría los "
+                "cálculos en silencio.".format(
+                    _ubicacion(ruta, posicion, columna), valor[:32],
+                    config.FORMATO_FECHA_CSV))
+        tabla[columna] = convertida
+    return tabla
+
+
 def _convertir_numeros(tabla: pd.DataFrame, clave: str,
                        ruta: Path) -> pd.DataFrame:
     """Comprueba y convierte las columnas numéricas de una tabla."""
     for columna, (tipo, minimo, admite) in config.NUMEROS[clave].items():
         valores = []
-        # El registro 1 es la cabecera, así que las filas empiezan en 2.
         for posicion, bruto in enumerate(tabla[columna], start=2):
-            ubicacion = "{}, registro {}, columna {}".format(
-                ruta.name, posicion, columna)
+            ubicacion = _ubicacion(ruta, posicion, columna)
             valor = _numero_valido(str(bruto), tipo, ubicacion)
             if valor < minimo or (valor == minimo and not admite):
                 raise SalidaInvalida(
@@ -155,11 +200,8 @@ def leer_tabla(directorio: Path, clave: str) -> pd.DataFrame:
     inverso = {externo: interno for interno, externo in mapa.items()}
     tabla = bruto.rename(columns=inverso)[list(mapa.keys())]
 
-    for columna in config.FECHAS[clave]:
-        tabla[columna] = pd.to_datetime(tabla[columna],
-                                        format=config.FORMATO_FECHA_CSV,
-                                        errors="coerce")
-
+    _comprobar_obligatorias(tabla, clave, ruta)
+    tabla = _convertir_fechas(tabla, clave, ruta)
     return _convertir_numeros(tabla, clave, ruta)
 
 

@@ -64,7 +64,11 @@ def test_un_pago_sin_pedido_bloquea():
 
 
 def test_una_fecha_de_compra_ilegible_bloquea():
-    """Sin fecha de compra el pedido se cae de todos los filtros, callado."""
+    """Sin fecha de compra el pedido se caería de todos los filtros, callado.
+
+    El bloqueo salta al leer, nombrando la columna y el valor, antes de que
+    `revisar_salida` llegue a contar nada.
+    """
     with tempfile.TemporaryDirectory() as temporal:
         carpeta = ayudas.copiar_fixtures(temporal)
         ruta = carpeta / config.ARCHIVOS["pedidos"]
@@ -76,9 +80,12 @@ def test_una_fecha_de_compra_ilegible_bloquea():
         try:
             tablas.leer_salida(carpeta)
         except tablas.SalidaInvalida as error:
-            assert "pedidos_sin_fecha_compra" in str(error)
+            mensaje = str(error)
         else:
             raise AssertionError("tendría que haber bloqueado")
+
+    assert "columna fecha_compra" in mensaje
+    assert "no es una fecha" in mensaje
 
 
 def test_un_bloqueo_nombra_todos_los_problemas():
@@ -130,6 +137,83 @@ def test_un_importe_invalido_bloquea_y_dice_donde():
 
         assert "pagos.csv, registro 2, columna importe" in mensaje, valor
         assert esperado in mensaje, valor
+
+
+def test_un_campo_obligatorio_vacio_bloquea():
+    """Cinco columnas que el contrato declara no nulas.
+
+    Un `customer_unique_id` vacío se contaba como una persona más: nueve
+    clientes y 11,11 % de repetidores en vez de ocho y 25,00 %. Lo señaló
+    David. Las otras cuatro son de la misma clase y pasaban igual de
+    calladas: un estado de cliente vacío sería una barra propia en el mapa, y
+    un vendedor vacío, una fila propia en la clasificación.
+    """
+    casos = [
+        ("pedidos", "O01,P1,SP,delivered", "O01,,SP,delivered", "persona"),
+        ("pedidos", "O01,P1,SP,delivered", "O01,P1,,delivered",
+         "estado_cliente"),
+        ("pedidos", "O01,P1,SP,delivered", "O01,P1,SP,", "estado_pedido"),
+        ("articulos", "PR01,S01,cama", "PR01,,cama", "vendedor"),
+        ("pagos", "O01,1,credit_card", "O01,1,", "tipo"),
+    ]
+
+    for archivo, viejo, nuevo, columna in casos:
+        with tempfile.TemporaryDirectory() as temporal:
+            carpeta = ayudas.copiar_fixtures(temporal)
+            ruta = carpeta / config.ARCHIVOS[archivo]
+            ruta.write_text(
+                ruta.read_text(encoding="utf-8").replace(viejo, nuevo),
+                encoding="utf-8")
+            try:
+                tablas.leer_salida(carpeta)
+            except tablas.SalidaInvalida as error:
+                mensaje = str(error)
+            else:
+                raise AssertionError("no bloqueó: {}".format(columna))
+
+        assert "columna {}".format(columna) in mensaje, columna
+        assert "obligatoria y viene vacía" in mensaje, columna
+
+
+def test_una_fecha_ilegible_bloquea_y_una_ausente_no():
+    """La distinción que faltaba, y que señaló David.
+
+    Las dos cosas tenían el mismo efecto visible: el porcentaje de retrasos
+    pasaba de 33,33 % a 25,00 % con dos excluidas. Pero una fecha vacía es un
+    nulo que el contrato permite, y un texto que no es una fecha es un dato
+    inválido que el contrato manda bloquear.
+    """
+    entrega_de_o03 = "2017-02-01 20:10:00"
+
+    # Ilegible: bloquea.
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        ruta = carpeta / config.ARCHIVOS["pedidos"]
+        ruta.write_text(
+            ruta.read_text(encoding="utf-8")
+            .replace(entrega_de_o03, "no-es-una-fecha"), encoding="utf-8")
+        try:
+            tablas.leer_salida(carpeta)
+        except tablas.SalidaInvalida as error:
+            assert "columna fecha_entrega" in str(error)
+            assert "no es una fecha" in str(error)
+        else:
+            raise AssertionError("tendría que haber bloqueado")
+
+    # Ausente: se acepta, y el pedido queda fuera del cálculo de retrasos.
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        ruta = carpeta / config.ARCHIVOS["pedidos"]
+        ruta.write_text(
+            ruta.read_text(encoding="utf-8").replace(entrega_de_o03, ""),
+            encoding="utf-8")
+
+        salida = tablas.leer_salida(carpeta)
+
+    pedidos = metrics.filtrar_pedidos(salida["tablas"]["pedidos"])
+    porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
+    assert porcentaje == Decimal("25.00")   # dos tardíos de ocho
+    assert excluidas == 2                   # O07 y ahora O03
 
 
 def test_un_precio_de_cero_bloquea():
