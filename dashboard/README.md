@@ -17,18 +17,21 @@ Busca los datos en este orden:
 
 1. La carpeta que indique la variable `DASHBOARD_DATA_DIR`.
 2. `output/`, si están los tres archivos.
-3. `dashboard/fixtures/`, y entonces avisa en pantalla de que son datos de
+3. `output/`, si está **alguno** de los tres: una generación a medio escribir
+   no se trata como «no hay datos», y da un error que nombra lo que falta.
+4. `dashboard/fixtures/`, y entonces avisa en pantalla de que son datos de
    demostración.
 
-Si `DASHBOARD_DATA_DIR` apunta a una carpeta incompleta, da un error en vez de
-caer en las fixtures sin decirlo.
+Nunca se lee una salida parcial, porque mezclaría dos ejecuciones. Y si
+`DASHBOARD_DATA_DIR` apunta a una carpeta incompleta, da error en vez de caer
+en las fixtures sin decirlo.
 
 ## Cómo ejecutarlo
 
 Con Docker, desde la raíz del repositorio:
 
 ```bash
-docker compose up dashboard
+docker compose --profile dashboard up dashboard
 ```
 
 > El servicio `dashboard` de `compose.yaml` es de la issue
@@ -139,12 +142,13 @@ portugués, que es como se llaman.
 | :--- | :--- |
 | `app.py` | La página: filtros, indicadores, gráficos y tabla |
 | `config.py` | Rutas y nombres de columna. **Lo único que cambia si el contrato cambia** |
-| `tablas.py` | Lee los CSV y comprueba las columnas. Solo pandas |
-| `data_loader.py` | Caché, manifiesto y resolución de rutas |
+| `tablas.py` | Lee los CSV, los comprueba, el manifiesto y la huella de la generación. Solo pandas, así que se puede probar |
+| `data_loader.py` | Lo único que depende de Streamlit: la caché |
 | `metrics.py` | Los cinco indicadores y los cuatro agregados. Funciones puras |
 | `charts.py` | Los cuatro gráficos |
 | `fixtures/` | Datos ficticios y sus totales calculados a mano |
-| `tests/` | Pruebas de los cálculos y los filtros |
+| `tests/test_metrics.py` | Cálculos, filtros y etiquetas |
+| `tests/test_salida.py` | Lectura, bloqueos, manifiesto y segunda generación |
 
 Los cálculos están separados de la interfaz a propósito: `metrics.py` recibe
 DataFrames y devuelve números, sin importar Streamlit. Por eso las pruebas se
@@ -156,7 +160,19 @@ ejecutan sin levantar el dashboard.
 pytest dashboard/tests -v
 ```
 
-43 pruebas, solo necesitan pandas y las fixtures. Los valores esperados están
+O dentro del contenedor, montando el código encima, que es como se verifican
+sin instalar nada en la máquina:
+
+```bash
+docker run --rm -v "$PWD/dashboard:/app/dashboard:ro" -w /app dashboard-olist \
+  sh -c "pip install -q --user pytest && python -m pytest dashboard/tests -q -p no:cacheprovider"
+```
+
+La imagen no lleva las pruebas: una imagen de ejecución no tiene por qué. Y
+corre como usuario `panel`, no como root, así que `-p no:cacheprovider` evita
+que pytest intente escribir su caché en `/app`.
+
+61 pruebas, solo necesitan pandas y las fixtures. Los valores esperados están
 calculados a mano en [`fixtures/README.md`](fixtures/README.md): ninguno lo
 produce la función que se está probando.
 
