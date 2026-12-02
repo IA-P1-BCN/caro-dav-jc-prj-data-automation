@@ -1,6 +1,6 @@
 # Guía para agentes (divulgación progresiva)
 
-El `AGENTS.md` raíz pertenece a T02 y debería enlazar esta carpeta. Lee solo lo que necesites:
+Se enlaza desde el [`AGENTS.md`](../../AGENTS.md) raíz. Lee solo lo que necesites:
 
 | Fichero | Léelo cuando… |
 |---|---|

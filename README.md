@@ -28,10 +28,22 @@ task --list       # todos los comandos
 - [Evidencia del origen](docs/evidence/T01-source-profile.md): hallazgos observados y límites.
 - [Propuesta y estado de revisión](openspec/changes/define-initial-data-contract/proposal.md).
 
+### Grano e indicadores
+
+- `pedidos.csv`: una fila por pedido entregado.
+- `articulos.csv`: una fila por artículo dentro de un pedido entregado.
+- `pagos.csv`: una fila por registro de pago de un pedido entregado.
+
+Los cinco indicadores son **pedidos entregados**, **clientes compradores**, **porcentaje de
+clientes con compra repetida**, **importe registrado en pagos (BRL)** y **porcentaje de entregas
+con retraso**. Todos responden al periodo de compra y al estado del cliente seleccionados.
+Las fórmulas, denominadores y reglas de cobertura se mantienen únicamente en la
+[especificación autorizada](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md#requirement-kpi-definitions).
+
 Comprobación de los ejemplos (Python 3.10+; en Windows puede usarse `py -3`):
 
 ```bash
-python3 docs/verification/check_t01_examples.py
+python3 -B docs/verification/check_t01_examples.py
 ```
 
 Esta entrega **especifica el comportamiento futuro** y comprueba ejemplos y datos de origen.
@@ -64,6 +76,7 @@ Cada PR añade aquí una entrada con lo que aporta y cómo probarlo
   - Importación segura de las 9 tablas: staging, validación de recuentos y `RENAME` atómico; se niega
     a reimportar sobre tablas existentes.
   - Comandos con Task; `task demo` hace el recorrido completo. Pruebas: `task lint` y `task test`.
+  - `AGENTS.md` raíz mínimo, que enlaza la especificación de T01 y `docs/agents/` (T02 puede ampliarlo).
   - Evidencias en [docs/verification/T03.md](docs/verification/T03.md).
 
 ## Equipo y atribución
