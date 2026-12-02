@@ -1,0 +1,12 @@
+# Lo que no tiene por que viajar en una imagen de ejecucion.
+# El contexto de construccion es ./dashboard, asi que las rutas son relativas
+# a esta carpeta.
+
+# Las pruebas se ejecutan montando el codigo sobre la imagen, no desde ella:
+#   docker run --rm -v "$PWD/dashboard:/app/dashboard:ro" -w /app <imagen> \
+#       sh -c "pip install -q pytest && python -m pytest dashboard/tests -q"
+tests/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/

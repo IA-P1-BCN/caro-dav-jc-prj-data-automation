@@ -12,7 +12,11 @@
 # Aqui no hay cliente de MySQL a proposito: el dashboard lee CSV y no
 # necesita credenciales de base de datos.
 
-FROM python:3.12-slim
+# Version de parche exacta, no `3.12-slim`: dos personas construyendo en
+# dias distintos tendrian interpretes distintos. Se elige por etiqueta y no
+# por digest a proposito, porque la etiqueta cubre las dos arquitecturas que
+# usa el equipo (amd64 en Windows, arm64 en el Mac de David).
+FROM python:3.12.16-slim
 
 # Sin .pyc y con salida sin buffer, para que los logs se vean en Compose.
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -25,6 +29,13 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . /app/dashboard
+
+# No corre como root. El dashboard solo lee: los CSV llegan montados en solo
+# lectura y no escribe nada en el repositorio, asi que no necesita permisos
+# sobre /app. El usuario tiene su propio home porque Streamlit escribe ahi
+# su configuracion.
+RUN useradd --create-home --uid 10001 panel
+USER panel
 
 # DASHBOARD_DATA_DIR no se fija aqui a proposito.
 #
