@@ -67,21 +67,21 @@ def test_se_avisa_de_un_pedido_fuera_de_la_poblacion():
     """`order_status` es obligatoria y vale exactamente `delivered`."""
     tres = cargar()
     tres["pedidos"].loc[0, "estado_pedido"] = "shipped"
-    assert tablas.revisar_claves(tres) == {"pedidos_fuera_de_delivered": 1}
+    assert tablas.revisar_salida(tres) == ({}, {"pedidos_fuera_de_delivered": 1})
 
 
 def test_se_avisa_de_las_cuotas_cero():
     """El contrato: «payment_installments … cero se advierte»."""
     tres = cargar()
     tres["pagos"].loc[0, "cuotas"] = 0
-    assert tablas.revisar_claves(tres) == {"pagos_con_cuotas_cero": 1}
+    assert tablas.revisar_salida(tres) == ({}, {"pagos_con_cuotas_cero": 1})
 
 
-def test_se_avisa_de_un_pedido_sin_articulos():
-    """Bloquearlo es del ETL; el dashboard al menos lo cuenta."""
+def test_un_pedido_sin_articulos_bloquea():
+    """El contrato: «su ausencia bloquea publicacion en esta version»."""
     tres = cargar()
     tres["articulos"] = tres["articulos"][tres["articulos"]["pedido"] != "O10"]
-    assert tablas.revisar_claves(tres) == {"pedidos_sin_articulos": 1}
+    assert tablas.revisar_salida(tres) == ({"pedidos_sin_articulos": 1}, {})
 
 
 def test_el_importe_no_se_multiplica_por_las_cuotas():
@@ -150,7 +150,7 @@ def test_una_salida_sin_filas_no_inventa_cifras():
                 ",".join(columnas.values()) + "\n", encoding="utf-8")
 
         tres = tablas.leer_todas(destino)
-        assert tablas.revisar_claves(tres) == {}
+        assert tablas.revisar_salida(tres) == ({}, {})
 
         # Con filtro de fechas, que es donde se usa el acceso .dt
         pedidos = metrics.filtrar_pedidos(tres["pedidos"],
@@ -182,7 +182,7 @@ def test_un_csv_que_no_existe_da_un_mensaje_util():
 def test_las_fixtures_no_tienen_avisos_de_calidad():
     # Sin claves duplicadas, sin huérfanos y con todas las fechas de compra
     # legibles: los avisos que sí se esperan son los de retraso, aparte.
-    assert tablas.revisar_claves(cargar()) == {}
+    assert tablas.revisar_salida(cargar()) == ({}, {})
 
 
 def test_indicadores_de_la_seleccion_completa():

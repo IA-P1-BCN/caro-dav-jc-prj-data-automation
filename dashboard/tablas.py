@@ -19,6 +19,15 @@ class SalidaNoDisponible(Exception):
     """No hay una generación de CSV que se pueda leer con el contrato actual."""
 
 
+class SalidaInvalida(SalidaNoDisponible):
+    """La salida existe, pero incumple el contrato de forma que falsea cifras.
+
+    Hereda de `SalidaNoDisponible` para que la pantalla de error que ya existe
+    la recoja sin tocar nada: para el usuario, el efecto es el mismo —no hay
+    datos que se puedan mostrar—, y el mensaje explica cuál es la diferencia.
+    """
+
+
 MAPAS = {
     "pedidos": config.PEDIDOS,
     "articulos": config.ARTICULOS,
@@ -63,7 +72,9 @@ def leer_tabla(directorio: Path, clave: str) -> pd.DataFrame:
     tabla = bruto.rename(columns=inverso)[list(mapa.keys())]
 
     for columna in config.FECHAS[clave]:
-        tabla[columna] = pd.to_datetime(tabla[columna], errors="coerce")
+        tabla[columna] = pd.to_datetime(tabla[columna],
+                                        format=config.FORMATO_FECHA_CSV,
+                                        errors="coerce")
 
     return tabla
 
@@ -72,33 +83,53 @@ def leer_todas(directorio: Path) -> dict[str, pd.DataFrame]:
     return {clave: leer_tabla(directorio, clave) for clave in config.ARCHIVOS}
 
 
-def revisar_claves(tablas: dict[str, pd.DataFrame]) -> dict:
-    """Cuenta claves duplicadas, pedidos huérfanos y fechas ilegibles.
+def revisar_salida(tablas: dict[str, pd.DataFrame]) -> tuple[dict, dict]:
+    """Comprueba la salida y devuelve (bloqueos, advertencias).
 
-    No corrige nada. Bloquear una salida inconsistente es tarea del ETL
-    (issue #6); el dashboard solo tiene que avisar, porque mostrar cifras
-    calladamente sobre datos duplicados sería peor que enseñar el aviso.
+    La diferencia no es de severidad, es de consecuencia:
+
+      - **Bloqueo**: el problema falsea las cifras. Una clave duplicada hace
+        que un pedido se cuente dos veces; un pago sin pedido suma un importe
+        que no pertenece a la selección; una fecha de compra ilegible saca al
+        pedido de todos los filtros sin que nadie lo note. En esos casos el
+        dashboard no muestra nada, porque su propio criterio de aceptación
+        prohíbe «métricas falsas».
+      - **Advertencia**: el problema se puede contar y enseñar sin que las
+        cifras mientan. Un estado distinto de `delivered` ensancha la
+        población, y el banner lo dice; unas cuotas a cero el contrato pide
+        advertirlas, nada más.
+
+    Nada se corrige ni se borra aquí: eso es del ETL (issue #6).
     """
+    bloqueos: dict[str, int] = {}
     avisos: dict[str, int] = {}
 
     for clave, tabla in tablas.items():
         duplicadas = int(tabla.duplicated(subset=config.CLAVES[clave]).sum())
         if duplicadas:
-            avisos["claves_duplicadas_" + clave] = duplicadas
+            bloqueos["claves_duplicadas_" + clave] = duplicadas
 
     pedidos = set(tablas["pedidos"]["pedido"])
     for clave in ("articulos", "pagos"):
         huerfanos = int((~tablas[clave]["pedido"].isin(pedidos)).sum())
         if huerfanos:
-            avisos[clave + "_sin_pedido"] = huerfanos
+            bloqueos[clave + "_sin_pedido"] = huerfanos
 
+    # `order_purchase_timestamp` es obligatoria y es la referencia de todos
+    # los filtros: sin ella el pedido desaparece de cualquier selección.
     ilegibles = int(tablas["pedidos"]["fecha_compra"].isna().sum())
     if ilegibles:
-        avisos["pedidos_sin_fecha_compra"] = ilegibles
+        bloqueos["pedidos_sin_fecha_compra"] = ilegibles
 
-    # El contrato fija la población en `delivered` y hace de `order_status`
-    # una columna obligatoria. Comprobarla es barato, y evita que la pantalla
-    # afirme una población que los datos no respetan.
+    # «Cada pedido entregado SHALL tener al menos un artículo; su ausencia
+    # bloquea publicación en esta versión».
+    con_articulos = set(tablas["articulos"]["pedido"])
+    sin_articulos = sum(1 for pedido in pedidos if pedido not in con_articulos)
+    if sin_articulos:
+        bloqueos["pedidos_sin_articulos"] = sin_articulos
+
+    # El contrato fija la población en `delivered`. Un estado distinto no
+    # duplica ni pierde nada: se cuenta y se enseña.
     fuera = int((tablas["pedidos"]["estado_pedido"] != config.POBLACION).sum())
     if fuera:
         avisos["pedidos_fuera_de_" + config.POBLACION] = fuera
@@ -108,14 +139,7 @@ def revisar_claves(tablas: dict[str, pd.DataFrame]) -> dict:
     if cuotas_cero:
         avisos["pagos_con_cuotas_cero"] = cuotas_cero
 
-    # «Cada pedido entregado SHALL tener al menos un artículo». Bloquear eso
-    # es del ETL; aquí solo se cuenta, para que no pase inadvertido si llega.
-    con_articulos = set(tablas["articulos"]["pedido"])
-    sin_articulos = sum(1 for pedido in pedidos if pedido not in con_articulos)
-    if sin_articulos:
-        avisos["pedidos_sin_articulos"] = sin_articulos
-
-    return avisos
+    return bloqueos, avisos
 
 
 # ---------------------------------------------------------------------------
@@ -192,7 +216,16 @@ def leer_salida(directorio: Path) -> dict:
                 carpeta, ", ".join(config.ARCHIVOS.values())))
 
     tres = leer_todas(carpeta)
-    avisos = revisar_claves(tres)
+    bloqueos, avisos = revisar_salida(tres)
+    if bloqueos:
+        detalle = "\n".join("  - {}: {}".format(nombre, cuantos)
+                            for nombre, cuantos in sorted(bloqueos.items()))
+        raise SalidaInvalida(
+            "La salida de {} incumple el contrato y no se puede usar:\n{}\n\n"
+            "Corregirlo es del ETL. El dashboard no muestra cifras sobre "
+            "datos que sabe que están mal: un pedido repetido se contaría dos "
+            "veces, y un pago sin pedido sumaría un importe que no pertenece "
+            "a la selección.".format(carpeta, detalle))
 
     manifiesto = leer_manifiesto(carpeta) or {}
     advertencias_etl = manifiesto.get("advertencias")

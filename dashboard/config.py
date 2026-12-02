@@ -71,6 +71,12 @@ PAGOS = {
     "importe": "payment_value",
 }
 
+# El contrato fija el formato: «Fechas SHALL tener formato
+# `YYYY-MM-DD HH:MM:SS`, sin inventar zona horaria». Declararlo hace que una
+# fecha con otro formato quede como nula y bloquee, en vez de que pandas
+# intente adivinarla fila por fila.
+FORMATO_FECHA_CSV = "%Y-%m-%d %H:%M:%S"
+
 FECHAS = {
     "pedidos": ["fecha_compra", "fecha_entrega", "fecha_estimada"],
     "articulos": [],

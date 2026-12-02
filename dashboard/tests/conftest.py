@@ -9,6 +9,10 @@ import sys
 from pathlib import Path
 
 RAIZ_DASHBOARD = Path(__file__).resolve().parents[1]
+CARPETA_PRUEBAS = Path(__file__).resolve().parent
 
-if str(RAIZ_DASHBOARD) not in sys.path:
-    sys.path.insert(0, str(RAIZ_DASHBOARD))
+# La raíz, para importar los módulos del dashboard; la carpeta de pruebas,
+# para importar `ayudas.py`, que comparten varios archivos de test.
+for ruta in (RAIZ_DASHBOARD, CARPETA_PRUEBAS):
+    if str(ruta) not in sys.path:
+        sys.path.insert(0, str(ruta))
