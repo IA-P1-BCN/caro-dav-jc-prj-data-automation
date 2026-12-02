@@ -67,5 +67,6 @@ Usad siempre vuestro propio volumen local, nunca el de otro compañero.
 - **El puerto 3306 está ocupado:** cambiad `MYSQL_HOST_PORT` en `.env`.
 - **`hash mismatch`:** el fichero no es el publicado. Volved a ejecutar `task data:fetch`; si
   persiste, avisad al responsable de T03.
-- **`.env` modificado después del primer arranque:** las credenciales se fijan al crear el volumen.
-  Restaurad el `.env` anterior o destruid el volumen.
+- **MySQL `unhealthy` y `Access denied` en `docker inspect`:** el healthcheck hace un `SELECT 1` con
+  el usuario y la contraseña de `.env`, así que falla si `.env` cambió después de crear el volumen
+  (las credenciales se fijan en el primer arranque). Restaurad el `.env` anterior o destruid el volumen.

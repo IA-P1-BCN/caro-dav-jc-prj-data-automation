@@ -17,7 +17,9 @@ services:
       - mysql_data:/var/lib/mysql
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u \"$$MYSQL_USER\" --silent"]
+      # Authenticated query over TCP: `mysqladmin ping` reports healthy even with a wrong
+      # password, and TCP stays closed during first-run init, so healthy = ready for the app user.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" --batch --skip-column-names -e 'SELECT 1' >/dev/null"]
       interval: 5s
       timeout: 5s
       retries: 30
