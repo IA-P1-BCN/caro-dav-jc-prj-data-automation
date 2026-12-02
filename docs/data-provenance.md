@@ -47,7 +47,8 @@ Todos los recuentos coinciden con el enunciado, así que no hay diferencias que 
   - 610 productos no tienen categoría y 2 no tienen medidas; se guardan como `NULL`.
   - Las columnas `*_lenght` mantienen la errata del origen.
 - **Categorías sin traducción:** 2 categorías de `products` (`pc_gamer`, `portateis_cozinha_e_preparadores_de_alimentos`) no aparecen en `categoria_traduccion`.
-  Lo decide T01.
+  MySQL las conserva tal cual; la regla de salida (etiqueta en portugués) está en la
+  [especificación T01](../openspec/changes/define-initial-data-contract/specs/olist-data/spec.md).
 - **`orders`:**
   - Tiene 8 estados, y se conservan todos.
   - Fechas `NULL`: 160 en `order_approved_at`, 1.783 en `order_delivered_carrier_date` y 2.965 en

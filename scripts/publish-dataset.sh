@@ -14,10 +14,15 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=scripts/lib.sh
 . "$SCRIPT_DIR/lib.sh"
 
+usage="usage: $0 data-vN [--dry-run]"
 TAG=${1:-}
 DRY_RUN=0
-[ "${2:-}" = "--dry-run" ] && DRY_RUN=1
-[[ "$TAG" =~ ^data-v[0-9]+$ ]] || die "usage: $0 data-vN [--dry-run]"
+case "$#:${2:-}" in
+  1:) ;;
+  2:--dry-run) DRY_RUN=1 ;;
+  *) die "$usage" ;;   # any other argument (e.g. a typo of --dry-run) must not publish
+esac
+[[ "$TAG" =~ ^data-v[0-9]+$ ]] || die "$usage"
 
 DATA_ROOT=${DATA_ROOT:-$SCRIPT_DIR/../data}
 REPO=${REPO:-IA-P1-BCN/caro-dav-jc-prj-data-automation}

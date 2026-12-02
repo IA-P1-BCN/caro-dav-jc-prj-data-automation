@@ -58,3 +58,10 @@ teardown() { rm -rf "$TMP"; }
   dataset_get "$TMP/DATASET" EVIL >/dev/null
   [ ! -e "$TMP/pwned" ]
 }
+
+@test "dataset_get fails with a clear message when the key is missing" {
+  printf 'TAG=data-v1\n' > "$TMP/DATASET"
+  run bash -c 'set -euo pipefail; . "$1"; dataset_get "$2" ASSET' _ "$BATS_TEST_DIRNAME/../../scripts/lib.sh" "$TMP/DATASET"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"ASSET missing"* ]]
+}

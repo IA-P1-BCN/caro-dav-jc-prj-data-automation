@@ -80,3 +80,11 @@ echo "unexpected: $*" >> "'"$TMP"'/calls"'
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to import"* ]]
 }
+
+@test "publish rejects an unknown second argument instead of publishing" {
+  stub gh 'echo "gh must not run" >&2; exit 99'
+  run bash "$ROOT/scripts/publish-dataset.sh" data-v9 --dryrun
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"usage"* ]]
+  [[ "$output" != *"gh must not run"* ]]
+}

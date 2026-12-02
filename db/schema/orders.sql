@@ -6,7 +6,7 @@ CREATE TABLE orders (
   order_approved_at             DATETIME    NULL,
   order_delivered_carrier_date  DATETIME    NULL,
   order_delivered_customer_date DATETIME    NULL,
-  order_estimated_delivery_date DATETIME    NOT NULL,
+  order_estimated_delivery_date DATETIME    NULL,
   PRIMARY KEY (order_id),
   KEY idx_orders_customer (customer_id),
   KEY idx_orders_status (order_status)

@@ -27,7 +27,8 @@ fi
 
 URL=${DATASET_URL:-https://github.com/$REPO/releases/download/$TAG/$ASSET}
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# Also remove half-copied files if the copy into data/raw fails midway.
+trap 'rm -rf "$tmp"; rm -f "$RAW_DIR"/.*.part' EXIT
 
 log "downloading $TAG/$ASSET"
 curl -fsSL --retry 3 -o "$tmp/$ASSET" "$URL" || die "download failed: $URL"

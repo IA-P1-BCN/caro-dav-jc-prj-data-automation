@@ -5,7 +5,8 @@
   - macOS (Intel o Apple Silicon): Docker Desktop o colima.
   - Windows 10/11: Docker Desktop con WSL 2.
   - Revisad vosotros los requisitos y la licencia de Docker Desktop; aquí no se dan por supuestos.
-- **Task** (go-task v3):
+- **Task** (go-task **3.45.3 o superior**; desde esa versión `cp`, `mv` y demás utilidades vienen
+  integradas, también en Windows; comprobadlo con `task --version`):
   - macOS: `brew install go-task`.
   - Windows: `winget install Task.Task` o `scoop install task`.
   - Sin Task, cada comando tiene su equivalente abajo.

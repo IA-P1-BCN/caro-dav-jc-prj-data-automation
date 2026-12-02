@@ -42,7 +42,8 @@ sha256() {
 # Usage: dataset_get <file> <KEY>
 dataset_get() {
   local value
-  value=$(grep -E "^$2=" "$1" | head -n1 | cut -d= -f2-)
+  # `|| true`: a missing key must reach the clear `die` below, not abort silently under pipefail.
+  value=$(grep -E "^$2=" "$1" | head -n1 | cut -d= -f2- || true)
   [ -n "$value" ] || die "$2 missing in $1"
   printf '%s' "$value"
 }
