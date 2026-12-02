@@ -32,7 +32,7 @@
     {"name":"last_day","start":"2017-01-31","end":"2017-01-31","states":null,"expected":{"orders":1,"people":1,"repeat_percent":"0.00","payments":"44.00","missing_payment_orders":0,"late_percent":"100.00","excluded_dates":0,"products":"40.00","freight":"4.00"}},
     {"name":"rj_missing_date","start":"2017-01-01","end":"2017-02-28","states":["RJ"],"expected":{"orders":1,"people":1,"repeat_percent":"0.00","payments":"55.00","missing_payment_orders":0,"late_percent":null,"excluded_dates":1,"products":"50.00","freight":"5.00"}},
     {"name":"missing_payment","start":"2017-01-15","end":"2017-01-15","states":["SP"],"expected":{"orders":1,"people":1,"repeat_percent":"0.00","payments":null,"missing_payment_orders":1,"late_percent":"0.00","excluded_dates":0,"products":"60.00","freight":"6.00"}},
-    {"name":"empty","start":"2018-01-01","end":"2018-01-31","states":null,"expected":{"orders":0,"people":0,"repeat_percent":null,"payments":null,"missing_payment_orders":0,"late_percent":null,"excluded_dates":0,"products":"0.00","freight":"0.00"}},
+    {"name":"empty","start":"2018-01-01","end":"2018-01-31","states":null,"expected":{"orders":0,"people":0,"repeat_percent":null,"payments":null,"missing_payment_orders":0,"late_percent":null,"excluded_dates":0,"products":null,"freight":null}},
     {"name":"two_states","start":"2017-01-01","end":"2017-02-28","states":["SP","RJ"],"expected":{"orders":5,"people":4,"repeat_percent":"25.00","payments":"220.00","missing_payment_orders":1,"late_percent":"25.00","excluded_dates":1,"products":"260.00","freight":"26.00"}}
   ]
 }

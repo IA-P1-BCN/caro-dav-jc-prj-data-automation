@@ -12,6 +12,18 @@ Proyecto educativo **MySQL → ETL Python → tres CSV → Streamlit**, a partir
 - [Evidencia del origen](docs/evidence/T01-source-profile.md): hallazgos observados y límites.
 - [Propuesta y estado de revisión](openspec/changes/define-initial-data-contract/proposal.md).
 
+### Grano e indicadores
+
+- `pedidos.csv`: una fila por pedido entregado.
+- `articulos.csv`: una fila por artículo dentro de un pedido entregado.
+- `pagos.csv`: una fila por registro de pago de un pedido entregado.
+
+Los cinco indicadores son **pedidos entregados**, **clientes compradores**, **porcentaje de
+clientes con compra repetida**, **importe registrado en pagos (BRL)** y **porcentaje de entregas
+con retraso**. Todos responden al periodo de compra y al estado del cliente seleccionados.
+Las fórmulas, denominadores y reglas de cobertura se mantienen únicamente en la
+[especificación autorizada](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md#requirement-kpi-definitions).
+
 Comprobación de los ejemplos (Python 3.10+; en Windows puede usarse `py -3`):
 
 ```bash

@@ -60,7 +60,8 @@ def evaluate(data, case):
         'payments': money(payments, 'value') if payments else None,
         'missing_payment_orders': len(ids - paid_orders),
         'late_percent': percent(late, valid), 'excluded_dates': len(ids) - valid,
-        'products': money(items, 'price'), 'freight': money(items, 'freight'),
+        'products': money(items, 'price') if selected else None,
+        'freight': money(items, 'freight') if selected else None,
     }
 
 

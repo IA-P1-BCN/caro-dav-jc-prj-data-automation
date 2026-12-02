@@ -11,5 +11,6 @@
 - [x] 2.2 Revisar diff y ausencia de secretos antes del commit/publicación autorizados.
 - [ ] 2.3 Obtener revisión de Juan Carlos y Carolay; resolver discrepancias de consumidores.
 - [ ] 2.4 Integrar mediante merge autorizado por separado y comprobar main.
+- [x] 2.5 Verificar las correcciones de revisión: ejemplos vacíos, ZIP ficticios, origen real y OpenSpec.
 
 Preparación: David Lafuente (@davidlafuentem), con asistencia de OpenCode.

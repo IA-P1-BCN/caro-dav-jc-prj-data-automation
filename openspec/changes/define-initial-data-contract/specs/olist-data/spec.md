@@ -121,8 +121,11 @@ grupo separado. Una traducción sin categoría original SHALL investigarse como 
 | payment_value | decimal BRL | No | Mayor o igual que cero |
 
 La clave compuesta SHALL ser única y sin nulos. payment_value SHALL contarse una sola vez por
-registro y NO multiplicarse por payment_installments. Los códigos de medio de pago SHALL
-conservarse; códigos nuevos/no definidos generan advertencia para revisión, no sustitución.
+registro y NO multiplicarse por payment_installments. Los cinco códigos observados de medio de
+pago son `credit_card`, `boleto`, `voucher`, `debit_card` y `not_defined`. SHALL conservarse sin
+sustitución; `not_defined` y cualquier código nuevo no vacío generan advertencia para revisión.
+Los otros cuatro códigos conocidos no generan esa advertencia. Un código vacío sigue siendo
+un error bloqueante por incumplir el campo obligatorio.
 Un registro de pago cero SHALL conservarse. Su presencia no significa ausencia de registro.
 Importes negativos, no finitos o con precisión distinta de la acordada SHALL bloquear salida
 y requerir investigación, no borrado o redondeo correctivo automático.
@@ -134,6 +137,11 @@ y requerir investigación, no borrado o redondeo correctivo automático.
 #### Scenario: Zero payment record
 - **WHEN** hay un registro con payment_value 0.00
 - **THEN** se conserva y cuenta para cobertura de registros, sin asumir pago ausente
+
+#### Scenario: Undefined or new payment type
+- **WHEN** un registro contiene `not_defined` o un código nuevo no vacío
+- **THEN** se conserva el código original y se genera advertencia, sin eliminar su importe
+- **AND** un payment_type vacío bloquea publicación por campo obligatorio ausente
 
 ### Requirement: Referential integrity and safe joins
 Cada artículo y pago exportado SHALL tener order_id en pedidos.csv. Cada pedido entregado SHALL
@@ -280,7 +288,11 @@ Sin generación previa SHALL mostrarse que no hay datos válidos disponibles. Le
 actualización y ejecuciones concurrentes SHALL no exponer mezclas. Repetir con igual origen
 SHALL conservar contenido de negocio; ID/fecha de ejecución pueden cambiar.
 SHALL identificarse versión de contrato, código, hashes de datos, ejecución, recuentos y
-advertencias sin secretos. T06/T07 acordarán el protocolo físico; T01 no lo implementa.
+advertencias sin secretos. Son requisitos futuros, no capacidades implementadas ni comprobadas
+por T01: [T06 / #6](https://github.com/IA-P1-BCN/caro-dav-jc-prj-data-automation/issues/6)
+implementará la publicación; [T07 / #7](https://github.com/IA-P1-BCN/caro-dav-jc-prj-data-automation/issues/7)
+y [T08 / #8](https://github.com/IA-P1-BCN/caro-dav-jc-prj-data-automation/issues/8) coordinarán
+el protocolo físico y la lectura del dashboard con T06.
 
 #### Scenario: Failure during generation
 - **WHEN** falla un archivo mientras existe una salida anterior válida

@@ -73,13 +73,16 @@ def profile(path):
         items[r['order_id']].append(r)
     for r in tables['order_payments']:
         payments[r['order_id']].append(r)
+    missing_delivered_customers = any(orders[k]['customer_id'] not in customers for k in delivered)
     result['population'] = {
         'statuses': dict(Counter(r['order_status'] for r in orders.values())),
-        'purchase_min': min(r['order_purchase_timestamp'] for r in orders.values()),
-        'purchase_max': max(r['order_purchase_timestamp'] for r in orders.values()),
+        'purchase_min': min((r['order_purchase_timestamp'] for r in orders.values()), default=None),
+        'purchase_max': max((r['order_purchase_timestamp'] for r in orders.values()), default=None),
         'people_all': len({r['customer_unique_id'] for r in customers.values()}),
         'delivered_orders': len(delivered),
-        'delivered_people': len({customers[orders[k]['customer_id']]['customer_unique_id'] for k in delivered}),
+        # Do not publish a partial people count as complete, or fail before reporting orphans.
+        'delivered_people': None if missing_delivered_customers else len({
+            customers[orders[k]['customer_id']]['customer_unique_id'] for k in delivered}),
         'delivered_item_rows': sum(len(items[k]) for k in delivered),
         'delivered_payment_rows': sum(len(payments[k]) for k in delivered),
         'delivered_without_items': sum(not items[k] for k in delivered),
@@ -99,7 +102,8 @@ def profile(path):
     for table, field in [('order_items', 'price'), ('order_items', 'freight_value'), ('order_payments', 'payment_value')]:
         values = [Decimal(r[field]) for r in tables[table]]
         result['amounts'][field] = {'negative': sum(v < 0 for v in values),
-                                   'zero': sum(v == 0 for v in values), 'sum_all': str(sum(values))}
+                                   'zero': sum(v == 0 for v in values),
+                                   'sum_all': str(sum(values, Decimal('0.00')))}
     translation = {r['product_category_name'] for r in tables['categoria_traduccion']}
     result['categories'] = {
         'products_without_category': sum(not r['product_category_name'] for r in products.values()),
