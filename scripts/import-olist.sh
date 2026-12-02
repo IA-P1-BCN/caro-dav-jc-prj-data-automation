@@ -36,6 +36,13 @@ log "2/5 checking that '$TARGET_DB' has none of the 9 tables"
 existing=$(sql -e "SELECT GROUP_CONCAT(table_name) FROM information_schema.tables
   WHERE table_schema = '$TARGET_DB' AND table_name IN ($(in_list));")
 if [ -n "$existing" ] && [ "$existing" != "NULL" ]; then
+  # Opt-in for `task demo`: a complete previous import is not an error.
+  # A partial set is impossible after an atomic RENAME, but it is still refused.
+  n_existing=$(printf '%s' "$existing" | tr ',' '\n' | grep -c .)
+  if [ "${SKIP_IF_IMPORTED:-0}" = 1 ] && [ "$n_existing" = "${#OLIST_TABLES[@]}" ]; then
+    log "all 9 tables already in '$TARGET_DB'; skipping import (nothing changed)"
+    exit 0
+  fi
   die "refusing to import: '$TARGET_DB' already has: $existing.
 Nothing was changed. To reimport on purpose, see docs/setup-docker.md (Reimport)."
 fi

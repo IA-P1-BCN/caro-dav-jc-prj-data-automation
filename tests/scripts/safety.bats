@@ -60,3 +60,23 @@ echo "unexpected mysql call: $*" >> "'"$TMP"'/calls"; exit 0'
   [[ "$output" == *"hash mismatch"* ]]
   [ "$(ls "$TMP/data/raw")" = "existing.csv" ]
 }
+
+@test "import with SKIP_IF_IMPORTED skips only when all 9 tables exist" {
+  : > "$TMP/SUMS"
+  stub mysql 'for a in "$@"; do case "$a" in *information_schema*) echo "customers,orders,order_items,order_payments,order_reviews,products,sellers,geolocation,categoria_traduccion"; exit 0;; esac; done
+echo "unexpected: $*" >> "'"$TMP"'/calls"'
+  MYSQL_USER=u MYSQL_PASSWORD=p SKIP_IF_IMPORTED=1 DATA_DIR="$TMP" SUMS_FILE="$TMP/SUMS" \
+    run bash "$ROOT/scripts/import-olist.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"skipping import"* ]]
+  [ ! -e "$TMP/calls" ]
+}
+
+@test "import with SKIP_IF_IMPORTED still refuses a partial set of tables" {
+  : > "$TMP/SUMS"
+  stub mysql 'for a in "$@"; do case "$a" in *information_schema*) echo "orders"; exit 0;; esac; done'
+  MYSQL_USER=u MYSQL_PASSWORD=p SKIP_IF_IMPORTED=1 DATA_DIR="$TMP" SUMS_FILE="$TMP/SUMS" \
+    run bash "$ROOT/scripts/import-olist.sh"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"refusing to import"* ]]
+}

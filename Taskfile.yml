@@ -14,6 +14,16 @@ tasks:
       - task --list
     silent: true
 
+  demo:
+    desc: "Full run: .env (kept if present) → dataset → MySQL → import (skipped if done) → counts. Safe to repeat."
+    cmds:
+      - task: env:copy
+      - task: data:fetch
+      - task: db:up
+      - '{{.COMPOSE}} --profile tools run --rm -e SKIP_IF_IMPORTED=1 importer'
+      - task: db:counts
+      # ETL (T05/T06) and dashboard (T07/T08) steps are added here when they land.
+
   # --- setup -------------------------------------------------------------
   setup:
     desc: "First-time setup: create .env (MODE=copy keeps an existing one, MODE=override replaces it) and fetch the dataset"

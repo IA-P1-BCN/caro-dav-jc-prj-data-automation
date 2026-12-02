@@ -12,6 +12,9 @@ Necesitáis Docker con Compose v2 y [Task](https://taskfile.dev). La guía compl
 está en [docs/setup-docker.md](docs/setup-docker.md).
 
 ```bash
+task demo         # todo de una vez: .env, dataset, MySQL, importación y recuentos (repetible)
+
+# o paso a paso:
 task setup        # crea .env (sin sobrescribir) y descarga el dataset verificado
                   # edita las contraseñas de .env antes del primer arranque
 task db:up        # arranca MySQL y espera a que esté healthy
@@ -43,5 +46,5 @@ Cada PR añade aquí una entrada con lo que aporta y cómo probarlo
   - El dataset se distribuye como release del repo con verificación SHA-256.
   - Importación segura de las 9 tablas: staging, validación de recuentos y `RENAME` atómico; se niega
     a reimportar sobre tablas existentes.
-  - Comandos con Task. Pruebas: `task lint` y `task test`.
+  - Comandos con Task; `task demo` hace el recorrido completo. Pruebas: `task lint` y `task test`.
   - Evidencias en [docs/verification/T03.md](docs/verification/T03.md).

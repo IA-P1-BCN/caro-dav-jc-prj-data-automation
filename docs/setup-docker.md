@@ -21,6 +21,9 @@
 | 5. Importar las 9 tablas | `task db:import` | `docker compose --profile tools run --rm importer` |
 | 6. Ver recuentos (solo lectura) | `task db:counts` | `docker compose --profile tools run --rm --entrypoint bash importer /scripts/db-counts.sh` |
 
+- `task demo` hace los pasos 1 y 3–6 de una vez. Se puede repetir: si las 9 tablas ya existen, se
+  salta la importación (`SKIP_IF_IMPORTED=1`) en lugar de fallar. Una importación parcial sigue
+  rechazándose.
 - `task setup` hace los pasos 1 y 3.
 - `task setup MODE=override` sustituye un `.env` existente. Antes guarda una copia en
   `.env.bak.<fecha>`, que también está en `.gitignore`.
