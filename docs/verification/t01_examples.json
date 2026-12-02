@@ -1,0 +1,38 @@
+{
+  "description": "Datos ficticios de aceptación T01. No son registros reales de Olist.",
+  "orders": [
+    {"id":"O1","person":"P1","state":"SP","purchase":"2017-01-01 23:59:59","actual":"2017-01-03 23:59:59","estimated":"2017-01-03 00:00:00"},
+    {"id":"O2","person":"P1","state":"SP","purchase":"2017-01-31 23:59:59","actual":"2017-02-03 10:00:00","estimated":"2017-02-02 00:00:00"},
+    {"id":"O3","person":"P2","state":"RJ","purchase":"2017-02-01 00:00:00","actual":null,"estimated":"2017-02-10 00:00:00"},
+    {"id":"O4","person":"P3","state":"SP","purchase":"2017-01-15 12:00:00","actual":"2017-01-18 10:00:00","estimated":"2017-01-19 00:00:00"},
+    {"id":"O5","person":"P4","state":"MG","purchase":"2017-01-20 12:00:00","actual":"2017-01-19 10:00:00","estimated":"2017-01-25 00:00:00"},
+    {"id":"O6","person":"P5","state":"SP","purchase":"2017-01-01 00:00:00","actual":"2017-01-02 10:00:00","estimated":"2017-01-02 00:00:00"}
+  ],
+  "items": [
+    {"order":"O1","item":1,"product":"PR1","seller":"S1","category":"livros","english":"books","price":"10.00","freight":"1.00"},
+    {"order":"O1","item":2,"product":"PR1","seller":"S2","category":"livros","english":"books","price":"20.00","freight":"2.00"},
+    {"order":"O2","item":1,"product":"PR2","seller":"S1","category":"livros","english":"books","price":"40.00","freight":"4.00"},
+    {"order":"O3","item":1,"product":"PR3","seller":"S2","category":null,"english":null,"price":"50.00","freight":"5.00"},
+    {"order":"O4","item":1,"product":"PR4","seller":"S3","category":"livros","english":"books","price":"60.00","freight":"6.00"},
+    {"order":"O5","item":1,"product":"PR5","seller":"S3","category":"livros","english":"books","price":"70.00","freight":"7.00"},
+    {"order":"O6","item":1,"product":"PR6","seller":"S1","category":"pc_gamer","english":null,"price":"80.00","freight":"8.00"}
+  ],
+  "payments": [
+    {"order":"O1","sequence":1,"installments":3,"value":"13.00"},
+    {"order":"O1","sequence":2,"installments":1,"value":"20.00"},
+    {"order":"O2","sequence":1,"installments":1,"value":"44.00"},
+    {"order":"O3","sequence":1,"installments":1,"value":"0.00"},
+    {"order":"O3","sequence":2,"installments":3,"value":"55.00"},
+    {"order":"O5","sequence":1,"installments":1,"value":"77.00"},
+    {"order":"O6","sequence":1,"installments":1,"value":"88.00"}
+  ],
+  "cases": [
+    {"name":"all","start":"2017-01-01","end":"2017-02-28","states":null,"expected":{"orders":6,"people":5,"repeat_percent":"20.00","payments":"297.00","missing_payment_orders":1,"late_percent":"25.00","excluded_dates":2,"products":"330.00","freight":"33.00"}},
+    {"name":"sp","start":"2017-01-01","end":"2017-02-28","states":["SP"],"expected":{"orders":4,"people":3,"repeat_percent":"33.33","payments":"165.00","missing_payment_orders":1,"late_percent":"25.00","excluded_dates":0,"products":"210.00","freight":"21.00"}},
+    {"name":"last_day","start":"2017-01-31","end":"2017-01-31","states":null,"expected":{"orders":1,"people":1,"repeat_percent":"0.00","payments":"44.00","missing_payment_orders":0,"late_percent":"100.00","excluded_dates":0,"products":"40.00","freight":"4.00"}},
+    {"name":"rj_missing_date","start":"2017-01-01","end":"2017-02-28","states":["RJ"],"expected":{"orders":1,"people":1,"repeat_percent":"0.00","payments":"55.00","missing_payment_orders":0,"late_percent":null,"excluded_dates":1,"products":"50.00","freight":"5.00"}},
+    {"name":"missing_payment","start":"2017-01-15","end":"2017-01-15","states":["SP"],"expected":{"orders":1,"people":1,"repeat_percent":"0.00","payments":null,"missing_payment_orders":1,"late_percent":"0.00","excluded_dates":0,"products":"60.00","freight":"6.00"}},
+    {"name":"empty","start":"2018-01-01","end":"2018-01-31","states":null,"expected":{"orders":0,"people":0,"repeat_percent":null,"payments":null,"missing_payment_orders":0,"late_percent":null,"excluded_dates":0,"products":"0.00","freight":"0.00"}},
+    {"name":"two_states","start":"2017-01-01","end":"2017-02-28","states":["SP","RJ"],"expected":{"orders":5,"people":4,"repeat_percent":"25.00","payments":"220.00","missing_payment_orders":1,"late_percent":"25.00","excluded_dates":1,"products":"260.00","freight":"26.00"}}
+  ]
+}
