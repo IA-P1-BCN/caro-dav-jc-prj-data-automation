@@ -89,17 +89,34 @@ centavos, con el valor exacto en su globo de ayuda.
 pedidos. No es beneficio, ni ingresos de Olist, ni una cifra contable, y la
 interfaz lo dice con esas palabras.
 
-**Un porcentaje que no se puede calcular aparece como raya, no como 0 %.** Sin
-pedidos en la selección no hay denominador; un 0 % afirmaría algo falso.
+**Hay tres huecos distintos, y no significan lo mismo.** Sin selección, las
+medidas monetarias y los porcentajes dicen «Sin datos». Si hay pedidos pero
+ninguno tiene registro de pago, el importe dice «No disponible»: no se conoce,
+y no es cero. Si hay registros y suman cero, entonces sí se muestra 0,00 BRL.
+Junto al indicador aparece siempre sobre cuántos de los pedidos seleccionados
+hay registro de pago, porque un importe sin su cobertura se lee como la
+totalidad cobrada.
+
+**Los porcentajes redondean la mitad hacia arriba**, calculados con `Decimal`
+desde los recuentos enteros. Python redondea al par por defecto: 0,125 % daría
+0,12 % en vez de 0,13 %, y no coincidiría con las cifras de T01.
+
+**Las categorías se agrupan por su nombre original en portugués**, no por la
+traducción. Agrupar por la etiqueta juntaría en un mismo montón todas las
+categorías sin traducir y los productos sin categoría. La etiqueta es la
+traducción cuando existe, el portugués cuando no, y «Sin categoría» cuando no
+hay categoría original.
 
 **Repetir se mide dentro de la selección.** Quien compró en enero y en junio,
 con el filtro puesto en enero, no es repetidora. Es lo que pide el contrato,
 y cambia el resultado respecto a mirar el historial completo.
 
 **Entregar el día estimado no es retraso.** Se comparan días naturales, así
-que una entrega a las 23:50 del día previsto llega a tiempo. Los pedidos sin
-fecha, o con fechas incoherentes, salen del cálculo y se cuentan aparte, a la
-vista.
+que una entrega a las 23:50 del día previsto llega a tiempo. Salen del cálculo
+los pedidos sin alguna de las dos fechas y los incoherentes, que el contrato
+define de dos formas: entrega real anterior a la compra comparando fecha y
+hora, y día estimado anterior al día de compra. Los excluidos se cuentan
+aparte, a la vista.
 
 **Artículos y pagos no se unen entre sí.** Los filtros se aplican a los
 pedidos y las otras dos tablas se restringen por esos pedidos. Unirlas
@@ -139,7 +156,7 @@ ejecutan sin levantar el dashboard.
 pytest dashboard/tests -v
 ```
 
-29 pruebas, solo necesitan pandas y las fixtures. Los valores esperados están
+43 pruebas, solo necesitan pandas y las fixtures. Los valores esperados están
 calculados a mano en [`fixtures/README.md`](fixtures/README.md): ninguno lo
 produce la función que se está probando.
 
@@ -149,15 +166,20 @@ reales, incluidos los que quedan pendientes— están en
 
 ## Pendiente de acordar con el equipo
 
-Tres cosas están puestas de forma provisional y marcadas en el código:
+El contrato de datos ([#1](../../issues/1), T01) **ya está acordado y en
+`main`**, y este bloque está alineado con él: los nombres de columna de
+`config.py` son los suyos, se agrupa por la categoría original, el importe
+distingue «No disponible» de cero, los retrasos aplican sus dos exclusiones y
+los porcentajes redondean la mitad hacia arriba.
+
+Quedan dos cosas provisionales, marcadas en el código:
 
 | Qué | Quién lo cierra | Mientras tanto |
 | :--- | :--- | :--- |
-| Nombres de columna de los CSV | [#1](../../issues/1) T01 | La correspondencia de `config.py` |
 | Ruta de la salida y sitio de las pruebas | [#2](../../issues/2) T02 | `output/` y `dashboard/tests/` |
 | Cómo se identifica una generación completa | [#6](../../issues/6) T06 | Tamaño y fecha de los CSV |
 
-La tercera es la que más importa. Escribir tres archivos no es instantáneo: si
+La segunda es la que más importa. Escribir tres archivos no es instantáneo: si
 el dashboard lee mientras el ETL escribe, puede mezclar el `pedidos.csv` nuevo
 con el `pagos.csv` anterior y mostrar cifras que no se corresponden, sin que
 nada lo delate. T06 habla de un «manifiesto/puntero activado al final,
