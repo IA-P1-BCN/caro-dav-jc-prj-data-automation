@@ -42,6 +42,25 @@ def quitar_filas(ruta, prefijos) -> None:
     archivo.write_text(cabecera + "".join(filas), encoding="utf-8")
 
 
+def reescribir_conservando_tamano_y_fecha(ruta, viejo: bytes,
+                                          nuevo: bytes) -> None:
+    """Cambia un valor por otro igual de largo sin alterar tamaño ni fecha.
+
+    Imita lo que pasa cuando el ETL reescribe un CSV dentro del mismo
+    segundo: ni el tamaño ni la fecha truncada a segundos se mueven.
+    """
+    archivo = Path(ruta)
+    antes = archivo.stat()
+    datos = archivo.read_bytes()
+    cambiados = datos.replace(viejo, nuevo)
+    if len(cambiados) != len(datos):
+        raise ValueError("el reemplazo tiene que medir lo mismo")
+    if cambiados == datos:
+        raise ValueError("no se encontró {!r}".format(viejo))
+    archivo.write_bytes(cambiados)
+    os.utime(archivo, (antes.st_atime, antes.st_mtime))
+
+
 def escribir_manifiesto(carpeta, **campos) -> None:
     """Deja un manifiesto en la carpeta, como lo haría el ETL al terminar."""
     (Path(carpeta) / config.ARCHIVO_MANIFIESTO).write_text(

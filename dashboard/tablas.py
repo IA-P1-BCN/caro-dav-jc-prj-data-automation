@@ -7,6 +7,7 @@ de la caché y del manifiesto, que viven en `data_loader.py`.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -250,13 +251,30 @@ def leer_manifiesto(directorio: Path) -> dict | None:
     return contenido if isinstance(contenido, dict) else None
 
 
+def _hash_de(ruta: Path) -> str:
+    """SHA-256 del contenido de un archivo, por bloques."""
+    digest = hashlib.sha256()
+    with ruta.open("rb") as archivo:
+        for bloque in iter(lambda: archivo.read(1024 * 1024), b""):
+            digest.update(bloque)
+    return digest.hexdigest()
+
+
 def identidad_salida(directorio: Path) -> str:
     """Huella de la generación actual. Si cambia, hay que releer.
 
-    Con manifiesto, es su id de ejecución. Sin manifiesto, el apaño de hoy:
-    tamaño y fecha de modificación de los tres CSV. El apaño sirve para
-    desarrollar, pero NO detecta una generación a medio escribir; resolverlo
-    es lo que tiene encomendado T06.
+    Con manifiesto, es su id de ejecución. Sin manifiesto, el hash del
+    contenido de los tres CSV.
+
+    Antes se usaban el tamaño y la fecha de modificación, y eso dejaba un
+    hueco que señaló David: cambiar `100.00` por `101.00` no altera el tamaño,
+    y si la reescritura cae en el mismo segundo tampoco la fecha, así que la
+    huella no cambiaba y la caché seguía sirviendo la cifra vieja. El hash no
+    tiene ese hueco.
+
+    Cuesta leer los tres archivos enteros en cada interacción, que con la
+    salida real de Olist son unos 25 MB. Es una razón más para que T06
+    publique un manifiesto: con él, esta rama ni se ejecuta.
 
     Devuelve cadena vacía si falta algún archivo.
     """
@@ -270,10 +288,8 @@ def identidad_salida(directorio: Path) -> str:
         ruta = carpeta / nombre
         if not ruta.is_file():
             return ""
-        estado = ruta.stat()
-        partes.append("{}:{}:{}".format(nombre, estado.st_size,
-                                        int(estado.st_mtime)))
-    return "mtime:" + "|".join(partes)
+        partes.append(_hash_de(ruta)[:16])
+    return "hash:" + "|".join(partes)
 
 
 def fecha_de_la_salida(directorio: Path, manifiesto: dict | None) -> str:

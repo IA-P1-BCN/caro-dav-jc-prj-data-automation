@@ -289,16 +289,63 @@ def test_si_falta_un_archivo_la_huella_esta_vacia():
         assert tablas.identidad_salida(carpeta) == ""
 
 
-def test_regenerar_un_csv_cambia_la_huella():
+def test_cambiar_el_contenido_cambia_la_huella():
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        antes = tablas.identidad_salida(carpeta)
+
+        ayudas.quitar_filas(carpeta / config.ARCHIVOS["pagos"], ["O10"])
+        despues = tablas.identidad_salida(carpeta)
+
+    assert antes and despues
+    assert antes != despues
+
+
+def test_reescribir_un_csv_identico_no_cambia_la_huella():
+    """Y eso es lo correcto, no un descuido.
+
+    El contrato dice que repetir la ejecución con el mismo origen conserva el
+    contenido de negocio. Si la huella fuese la fecha del archivo, volver a
+    ejecutar el ETL sin cambios obligaría a releer y recalcular todo para
+    acabar en las mismas cifras.
+    """
     with tempfile.TemporaryDirectory() as temporal:
         carpeta = ayudas.copiar_fixtures(temporal)
         antes = tablas.identidad_salida(carpeta)
 
         ayudas.envejecer(carpeta / config.ARCHIVOS["pedidos"])
-        despues = tablas.identidad_salida(carpeta)
 
-    assert antes and despues
-    assert antes != despues
+        assert tablas.identidad_salida(carpeta) == antes
+
+
+def test_la_huella_detecta_un_cambio_del_mismo_tamano():
+    """Un importe cambiado por otro igual de largo, en el mismo segundo.
+
+    Con la huella anterior —tamaño y fecha truncada a segundos— esto no se
+    distinguía: la caché habría seguido mostrando 1.463,00 mientras el CSV
+    sumaba 1.464,00. Lo señaló David al revisar.
+    """
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        ruta = carpeta / config.ARCHIVOS["pagos"]
+
+        antes_huella = tablas.identidad_salida(carpeta)
+        antes_stat = ruta.stat()
+
+        ayudas.reescribir_conservando_tamano_y_fecha(
+            ruta, b"credit_card,1,100.00", b"credit_card,1,101.00")
+
+        # Las dos condiciones que hacían invisible el cambio.
+        assert ruta.stat().st_size == antes_stat.st_size
+        assert int(ruta.stat().st_mtime) == int(antes_stat.st_mtime)
+
+        despues_huella = tablas.identidad_salida(carpeta)
+        salida = tablas.leer_salida(carpeta)
+
+    assert antes_huella != despues_huella
+    pedidos = metrics.filtrar_pedidos(salida["tablas"]["pedidos"])
+    pagos = metrics.restringir_por_pedidos(salida["tablas"]["pagos"], pedidos)
+    assert metrics.importe_pagos(pagos) == Decimal("1464.00")
 
 
 def test_con_manifiesto_manda_el_id_de_ejecucion():
@@ -313,14 +360,14 @@ def test_con_manifiesto_manda_el_id_de_ejecucion():
 
 
 def test_un_manifiesto_ilegible_no_rompe_nada():
-    """Se cae al apaño de los mtime en vez de fallar."""
+    """Se cae al hash del contenido en vez de fallar."""
     with tempfile.TemporaryDirectory() as temporal:
         carpeta = ayudas.copiar_fixtures(temporal)
         (carpeta / config.ARCHIVO_MANIFIESTO).write_text("{roto",
                                                          encoding="utf-8")
 
         assert tablas.leer_manifiesto(carpeta) is None
-        assert tablas.identidad_salida(carpeta).startswith("mtime:")
+        assert tablas.identidad_salida(carpeta).startswith("hash:")
 
 
 def test_la_fecha_y_las_advertencias_salen_del_manifiesto():
