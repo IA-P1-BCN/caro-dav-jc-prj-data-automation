@@ -1,0 +1,125 @@
+# Project commands. List them with `task --list`.
+# Install Task: `brew install go-task` (macOS) or `winget install Task.Task` (Windows).
+version: '3'
+
+vars:
+  COMPOSE: docker compose
+  SHELLCHECK_IMAGE: koalaman/shellcheck:v0.11.0
+  BATS_IMAGE: bats/bats:1.14.0
+  MODE: copy
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  demo:
+    desc: "Full run: .env (kept if present) → dataset → MySQL → import (skipped if done) → counts. Safe to repeat."
+    cmds:
+      - task: env:copy
+      - task: data:fetch
+      - task: db:up
+      - '{{.COMPOSE}} --profile tools run --rm -e SKIP_IF_IMPORTED=1 importer'
+      - task: db:counts
+      # ETL (T05/T06) and dashboard (T07/T08) steps are added here when they land.
+
+  # --- setup -------------------------------------------------------------
+  setup:
+    desc: "First-time setup: create .env (MODE=copy keeps an existing one, MODE=override replaces it) and fetch the dataset"
+    cmds:
+      - task: 'env:{{.MODE}}'
+      - task: data:fetch
+    preconditions:
+      - sh: '[ "{{.MODE}}" = copy ] || [ "{{.MODE}}" = override ]'
+        msg: "MODE must be copy or override"
+
+  env:copy:
+    desc: Copy .env.example to .env only if .env does not exist (never overwrites)
+    vars:
+      ENV_EXISTS:
+        sh: '[ -f .env ] && echo yes || true'
+    cmds:
+      - '{{if .ENV_EXISTS}}echo ".env already exists, kept as is (task env:override replaces it)"{{else}}cp .env.example .env{{end}}'
+      - '{{if not .ENV_EXISTS}}echo "created .env from .env.example; edit the passwords"{{end}}'
+
+  env:override:
+    desc: Back up the current .env to .env.bak.<timestamp> and replace it with .env.example
+    prompt: "This replaces your .env with .env.example (a backup is kept). Continue?"
+    vars:
+      STAMP: '{{now | date "20060102-150405"}}'
+      ENV_EXISTS:
+        sh: '[ -f .env ] && echo yes || true'
+    cmds:
+      - '{{if .ENV_EXISTS}}cp .env .env.bak.{{.STAMP}}{{end}}'
+      - cp .env.example .env
+      - 'echo "replaced .env{{if .ENV_EXISTS}} (backup: .env.bak.{{.STAMP}}){{end}}; edit the passwords"'
+
+  # --- dataset -----------------------------------------------------------
+  data:fetch:
+    desc: Download the dataset from the GitHub release into data/raw and verify its hashes
+    cmds:
+      - '{{.COMPOSE}} --profile tools run --rm --build fetch'
+
+  data:publish:
+    desc: "Maintainers: publish a NEW dataset release from Kaggle (task data:publish TAG=data-v2)"
+    prompt: "This creates a public GitHub release {{.TAG}} with the Olist dataset. Continue?"
+    requires:
+      vars: [TAG]
+    cmds:
+      - bash scripts/publish-dataset.sh {{.TAG}}
+
+  data:publish:dry:
+    desc: "Maintainers: same as data:publish but without creating the release (task data:publish:dry TAG=data-v2)"
+    requires:
+      vars: [TAG]
+    cmds:
+      - bash scripts/publish-dataset.sh {{.TAG}} --dry-run
+
+  # --- database ----------------------------------------------------------
+  config:
+    desc: Validate compose.yaml without printing it (it may contain secrets)
+    cmds:
+      - '{{.COMPOSE}} config --quiet'
+
+  db:up:
+    desc: Start MySQL and wait until it is healthy (does not import anything)
+    cmds:
+      - '{{.COMPOSE}} up -d --wait mysql'
+
+  db:status:
+    desc: Show service status and health
+    cmds:
+      - '{{.COMPOSE}} ps'
+
+  db:import:
+    desc: Import the 9 CSVs into MySQL (refuses if the tables already exist)
+    cmds:
+      - '{{.COMPOSE}} --profile tools run --rm importer'
+
+  db:counts:
+    desc: "Read-only: rows per table and orders per status"
+    cmds:
+      - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/db-counts.sh'
+
+  db:stop:
+    desc: Stop the containers (data is kept in the volume)
+    cmds:
+      - '{{.COMPOSE}} stop'
+
+  db:destroy:
+    desc: "DESTRUCTIVE: remove containers AND the MySQL volume (all imported data)"
+    prompt: "This DELETES the MySQL volume and every imported table. Continue?"
+    cmds:
+      - '{{.COMPOSE}} down -v'
+
+  # --- quality -----------------------------------------------------------
+  lint:
+    desc: Run shellcheck on all shell scripts (Docker image, nothing to install)
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/mnt" -w /mnt {{.SHELLCHECK_IMAGE}} -x scripts/lib.sh scripts/fetch-dataset.sh scripts/publish-dataset.sh scripts/import-olist.sh scripts/db-counts.sh db/init/01-staging.sh
+
+  test:
+    desc: Run the bats tests (Docker image, no database or network needed)
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/code" -w /code {{.BATS_IMAGE}} tests/scripts

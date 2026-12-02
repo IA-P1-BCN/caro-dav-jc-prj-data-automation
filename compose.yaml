@@ -1,0 +1,76 @@
+# MySQL + import tools for the Olist pipeline (T03).
+# Service names mysql / etl / dashboard are provisional until T02 fixes them.
+# Starting services never imports or deletes data: import is the explicit `task db:import`.
+name: olist
+
+services:
+  mysql:
+    image: mysql:8.4.13            # LTS, pinned; multi-arch (Apple Silicon + x86_64)
+    env_file: .env
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --local-infile=1           # needed by the importer's LOAD DATA LOCAL
+    ports:
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3306}:3306"   # localhost only
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Authenticated query over TCP: `mysqladmin ping` reports healthy even with a wrong
+      # password, and TCP stays closed during first-run init, so healthy = ready for the app user.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" --batch --skip-column-names -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  # One-off: download + verify the dataset into data/raw (the only writer of data/raw).
+  fetch:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: scripts/fetch.Dockerfile
+    volumes:
+      - ./data:/data
+      - ./scripts:/scripts:ro
+    environment:
+      DATA_ROOT: /data
+    entrypoint: ["bash", "/scripts/fetch-dataset.sh"]
+
+  # One-off: import into MySQL. Same image as the server so the client matches.
+  importer:
+    profiles: ["tools"]
+    image: mysql:8.4.13
+    env_file: .env
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./data:/data:ro
+      - ./db:/db:ro
+      - ./scripts:/scripts:ro
+    entrypoint: ["bash", "/scripts/import-olist.sh"]
+
+  # Placeholders: Dockerfiles and commands belong to T05 (etl) and T07 (dashboard).
+  etl:
+    profiles: ["etl"]
+    build: ./etl
+    env_file: .env
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./output:/app/output
+
+  dashboard:
+    profiles: ["dashboard"]
+    build: ./dashboard
+    ports:
+      - "127.0.0.1:${DASHBOARD_HOST_PORT:-8501}:8501"
+    volumes:
+      - ./output:/app/output:ro
+
+volumes:
+  mysql_data:

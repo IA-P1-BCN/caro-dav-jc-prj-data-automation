@@ -1,0 +1,5 @@
+REPO=IA-P1-BCN/caro-dav-jc-prj-data-automation
+TAG=data-v1
+ASSET=brazilian-ecommerce.zip
+SOURCE=https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
+DOWNLOADED=2026-12-02
