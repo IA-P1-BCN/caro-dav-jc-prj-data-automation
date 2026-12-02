@@ -21,8 +21,8 @@ import streamlit as st
 import charts
 import config
 import metrics
-from data_loader import (SalidaNoDisponible, cargar_salida, directorio_datos,
-                         identidad_salida)
+from data_loader import SalidaNoDisponible, cargar_salida, directorio_datos
+from tablas import identidad_salida
 
 st.set_page_config(page_title="Olist · pedidos entregados",
                    page_icon="📦", layout="wide")
