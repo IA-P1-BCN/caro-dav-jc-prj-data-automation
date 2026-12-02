@@ -1,0 +1,12 @@
+order_id,payment_sequential,payment_type,payment_value
+O01,1,credit_card,100.00
+O01,2,voucher,65.00
+O02,1,credit_card,220.00
+O03,1,boleto,88.00
+O04,1,credit_card,165.00
+O05,1,credit_card,66.00
+O06,1,boleto,330.00
+O07,1,credit_card,99.00
+O08,1,debit_card,132.00
+O09,1,credit_card,77.00
+O10,1,credit_card,121.00

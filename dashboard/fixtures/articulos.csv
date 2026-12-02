@@ -1,0 +1,12 @@
+order_id,order_item_id,product_id,seller_id,product_category_name_english,price,freight_value
+O01,1,PR01,S01,bed_bath_table,100.00,10.00
+O01,2,PR02,S01,bed_bath_table,50.00,5.00
+O02,1,PR03,S02,watches_gifts,200.00,20.00
+O03,1,PR04,S02,watches_gifts,80.00,8.00
+O04,1,PR05,S03,computers_accessories,150.00,15.00
+O05,1,PR06,S03,,60.00,6.00
+O06,1,PR07,S04,sports_leisure,300.00,30.00
+O07,1,PR08,S04,sports_leisure,90.00,9.00
+O08,1,PR09,S05,health_beauty,120.00,12.00
+O09,1,PR10,S05,health_beauty,70.00,7.00
+O10,1,PR11,S06,bed_bath_table,110.00,11.00
