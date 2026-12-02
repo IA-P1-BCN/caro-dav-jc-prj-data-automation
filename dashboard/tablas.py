@@ -95,4 +95,23 @@ def revisar_claves(tablas: dict[str, pd.DataFrame]) -> dict:
     if ilegibles:
         avisos["pedidos_sin_fecha_compra"] = ilegibles
 
+    # El contrato fija la población en `delivered` y hace de `order_status`
+    # una columna obligatoria. Comprobarla es barato, y evita que la pantalla
+    # afirme una población que los datos no respetan.
+    fuera = int((tablas["pedidos"]["estado_pedido"] != config.POBLACION).sum())
+    if fuera:
+        avisos["pedidos_fuera_de_" + config.POBLACION] = fuera
+
+    # «payment_installments … Mayor o igual que cero; cero se advierte».
+    cuotas_cero = int((tablas["pagos"]["cuotas"] == 0).sum())
+    if cuotas_cero:
+        avisos["pagos_con_cuotas_cero"] = cuotas_cero
+
+    # «Cada pedido entregado SHALL tener al menos un artículo». Bloquear eso
+    # es del ETL; aquí solo se cuenta, para que no pase inadvertido si llega.
+    con_articulos = set(tablas["articulos"]["pedido"])
+    sin_articulos = sum(1 for pedido in pedidos if pedido not in con_articulos)
+    if sin_articulos:
+        avisos["pedidos_sin_articulos"] = sin_articulos
+
     return avisos

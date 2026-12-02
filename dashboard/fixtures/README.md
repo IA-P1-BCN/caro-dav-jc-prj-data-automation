@@ -4,6 +4,11 @@ Datos **ficticios**. No son Olist. Sirven para desarrollar el dashboard sin
 depender del ETL (issue #7 / T07: "Usar fixtures ficticias según T01,
 identificadas como demostración").
 
+Las tres tablas llevan todas las columnas obligatorias del contrato, en su
+orden, incluidas `order_status` (siempre `delivered`) y `payment_installments`.
+Las cuotas son todas distintas de cero a propósito: el aviso de cuotas cero se
+prueba construyendo el caso en el test, para que la base siga sin advertencias.
+
 Cada fila existe para poner a prueba una regla del contrato (#1):
 
 | Caso | Dónde | Qué comprueba |

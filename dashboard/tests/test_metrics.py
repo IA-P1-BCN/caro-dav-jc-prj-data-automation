@@ -53,6 +53,47 @@ def test_claves_del_contrato_son_unicas():
         assert not tres[clave].duplicated(subset=columnas).any(), clave
 
 
+# ---------------------------------------------------------------------------
+# Columnas obligatorias del contrato y sus advertencias
+# ---------------------------------------------------------------------------
+
+def test_la_poblacion_de_las_fixtures_es_delivered():
+    tres = cargar()
+    assert set(tres["pedidos"]["estado_pedido"]) == {config.POBLACION}
+
+
+def test_se_avisa_de_un_pedido_fuera_de_la_poblacion():
+    """`order_status` es obligatoria y vale exactamente `delivered`."""
+    tres = cargar()
+    tres["pedidos"].loc[0, "estado_pedido"] = "shipped"
+    assert tablas.revisar_claves(tres) == {"pedidos_fuera_de_delivered": 1}
+
+
+def test_se_avisa_de_las_cuotas_cero():
+    """El contrato: «payment_installments … cero se advierte»."""
+    tres = cargar()
+    tres["pagos"].loc[0, "cuotas"] = 0
+    assert tablas.revisar_claves(tres) == {"pagos_con_cuotas_cero": 1}
+
+
+def test_se_avisa_de_un_pedido_sin_articulos():
+    """Bloquearlo es del ETL; el dashboard al menos lo cuenta."""
+    tres = cargar()
+    tres["articulos"] = tres["articulos"][tres["articulos"]["pedido"] != "O10"]
+    assert tablas.revisar_claves(tres) == {"pedidos_sin_articulos": 1}
+
+
+def test_el_importe_no_se_multiplica_por_las_cuotas():
+    """Del contrato: 120,00 en 3 cuotas aporta 120,00 BRL, no 360,00."""
+    tres = cargar()
+    pedidos = metrics.filtrar_pedidos(tres["pedidos"])
+    pagos = metrics.restringir_por_pedidos(tres["pagos"], pedidos)
+
+    antes = metrics.importe_pagos(pagos)
+    pagos["cuotas"] = 12
+    assert metrics.importe_pagos(pagos) == antes == 1463.00
+
+
 def test_un_csv_con_otras_columnas_da_un_mensaje_util():
     """Sin columnas del contrato, el error dice qué falta y dónde se ajusta.
 

@@ -37,10 +37,13 @@ ARCHIVO_MANIFIESTO = "_manifiesto.json"
 # dashboard.  Derecha: nombre en el CSV, PROVISIONAL hasta que T01 lo cierre.
 # ---------------------------------------------------------------------------
 
+# El orden sigue el de las tablas del contrato, para que se puedan comparar
+# de un vistazo con `openspec/.../specs/olist-data/spec.md`.
 PEDIDOS = {
     "pedido": "order_id",
     "persona": "customer_unique_id",
     "estado_cliente": "customer_state",
+    "estado_pedido": "order_status",
     "fecha_compra": "order_purchase_timestamp",
     "fecha_entrega": "order_delivered_customer_date",
     "fecha_estimada": "order_estimated_delivery_date",
@@ -60,6 +63,7 @@ PAGOS = {
     "pedido": "order_id",
     "secuencia": "payment_sequential",
     "tipo": "payment_type",
+    "cuotas": "payment_installments",
     "importe": "payment_value",
 }
 
