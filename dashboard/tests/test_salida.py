@@ -10,6 +10,7 @@ Solo pandas y las fixtures. Nada de Streamlit ni de MySQL.
 from __future__ import annotations
 
 import tempfile
+from decimal import Decimal
 
 import ayudas
 import config
@@ -226,7 +227,7 @@ def test_una_segunda_generacion_no_arrastra_las_cifras_anteriores():
         huella_a = tablas.identidad_salida(carpeta)
 
         assert cifras_de(primera) == {"pedidos": 10, "personas": 8,
-                                      "importe": 1463.00}
+                                      "importe": Decimal("1463.00")}
         assert primera["fecha_datos"] == "2026-12-02T09:00:00"
 
         # El ETL vuelve a ejecutarse y publica una salida sin dos pedidos.
@@ -238,11 +239,11 @@ def test_una_segunda_generacion_no_arrastra_las_cifras_anteriores():
         huella_b = tablas.identidad_salida(carpeta)
 
     assert cifras_de(segunda) == {"pedidos": 8, "personas": 6,
-                                  "importe": 1265.00}
+                                  "importe": Decimal("1265.00")}
     assert segunda["fecha_datos"] == "2026-12-02T18:30:00"
     assert huella_a != huella_b
     assert segunda["advertencias"] == {}
 
     # Y la primera lectura conserva sus propias cifras: no se contaminan.
     assert cifras_de(primera) == {"pedidos": 10, "personas": 8,
-                                  "importe": 1463.00}
+                                  "importe": Decimal("1463.00")}

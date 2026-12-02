@@ -92,7 +92,7 @@ def test_el_importe_no_se_multiplica_por_las_cuotas():
 
     antes = metrics.importe_pagos(pagos)
     pagos["cuotas"] = 12
-    assert metrics.importe_pagos(pagos) == antes == 1463.00
+    assert metrics.importe_pagos(pagos) == antes == Decimal("1463.00")
 
 
 def test_un_csv_con_otras_columnas_da_un_mensaje_util():
@@ -193,7 +193,7 @@ def test_indicadores_de_la_seleccion_completa():
     # 2 personas de 8 repiten: P1 (O01, O02) y P3 (O04, O05).
     assert metrics.pct_repiten(pedidos) == Decimal("25.00")
     # 1.330,00 de productos + 133,00 de flete = 1.463,00 pagados.
-    assert metrics.importe_pagos(pagos) == 1463.00
+    assert metrics.importe_pagos(pagos) == Decimal("1463.00")
 
     porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
     # Tardías O03, O05 y O09 sobre 9 comparables; O07 no tiene fecha.
@@ -228,10 +228,10 @@ def test_unir_articulos_y_pagos_infla_el_importe():
 
     correcto = metrics.importe_pagos(pagos)
     unido = articulos.merge(pagos, on="pedido", how="inner")
-    inflado = round(float(unido["importe"].sum()), 2)
+    inflado = metrics.suma_exacta(unido["importe"])
 
-    assert correcto == 1463.00
-    assert inflado == 1628.00
+    assert correcto == Decimal("1463.00")
+    assert inflado == Decimal("1628.00")
     assert inflado > correcto
 
 
@@ -257,7 +257,7 @@ def test_registros_que_suman_cero_si_valen_cero():
     pedidos, _, pagos = seleccionar()
     pagos["importe"] = 0.00
 
-    assert metrics.importe_pagos(pagos) == 0.0
+    assert metrics.importe_pagos(pagos) == Decimal("0.00")
     assert metrics.cobertura_de_pagos(pedidos, pagos) == (10, 0)
 
 
@@ -269,7 +269,7 @@ def test_la_cobertura_cuenta_los_pedidos_con_y_sin_pago():
     # baja, pero el pedido sigue contando como pedido y como persona.
     recortados = pagos[pagos["pedido"] != "O10"]
     assert metrics.cobertura_de_pagos(pedidos, recortados) == (9, 1)
-    assert metrics.importe_pagos(recortados) == 1342.00
+    assert metrics.importe_pagos(recortados) == Decimal("1342.00")
     assert metrics.n_pedidos(pedidos) == 10
 
 
@@ -306,7 +306,7 @@ def test_seleccion_filtrada_por_fecha_y_estado():
     assert metrics.n_personas(pedidos) == 3                  # P1, P2, P3
     assert metrics.pct_repiten(pedidos) == Decimal("33.33")   # solo P3
     # 165,00 + 88,00 + 165,00 + 66,00
-    assert metrics.importe_pagos(pagos) == 484.00
+    assert metrics.importe_pagos(pagos) == Decimal("484.00")
 
     porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
     assert porcentaje == Decimal("50.00")    # O03 y O05 de 4
@@ -446,7 +446,7 @@ def test_pagos_por_estado_suman_el_total_y_van_ordenados():
     assert list(datos["importe"]) == [682.00, 550.00, 231.00]
     # El desglose no puede sumar más que el indicador: si la unión con
     # pedidos multiplicara filas, este total se dispararía.
-    assert round(float(datos["importe"].sum()), 2) == metrics.importe_pagos(pagos)
+    assert metrics.suma_exacta(datos["importe"]) == metrics.importe_pagos(pagos)
 
 
 def test_pedidos_por_mes_rellena_los_meses_sin_pedidos():
@@ -482,6 +482,19 @@ def test_ranking_de_vendedores_y_categorias():
 # ---------------------------------------------------------------------------
 # Etiquetas de presentación: no deben tocar ningún cálculo
 # ---------------------------------------------------------------------------
+
+def test_la_suma_de_importes_es_exacta():
+    """Se suma en céntimos enteros, así que no acumula error.
+
+    La segunda comprobación es el problema que se evita: en coma flotante,
+    0,10 + 0,20 no es 0,30.
+    """
+    assert metrics.suma_exacta([0.10, 0.20]) == Decimal("0.30")
+    assert 0.10 + 0.20 != 0.30
+
+    assert metrics.suma_exacta([]) == Decimal("0.00")
+    assert metrics.suma_exacta([0.07] * 100) == Decimal("7.00")
+
 
 def test_el_porcentaje_redondea_la_mitad_hacia_arriba():
     """El contrato pide «mitad hacia arriba»; Python redondea al par.

@@ -30,6 +30,21 @@ from config import (ETIQUETA_SIN_CATEGORIA, GRUPO_REPITEN,
 LIMITES_INCLUSIVOS = True
 
 
+def suma_exacta(valores) -> Decimal:
+    """Suma importes sin error de coma flotante.
+
+    Cada importe del contrato trae como mucho dos decimales, así que pasarlo
+    a céntimos enteros es exacto y sumar enteros no acumula error.
+
+    Sumando floats el resultado también saldría bien al centavo en este caso
+    —el error acumulado sobre 16 millones de BRL es del orden de 0,0001, muy
+    por debajo del medio centavo que haría cambiar el redondeo—, pero eso hay
+    que razonarlo. Así se ve.
+    """
+    centimos = sum(int(round(float(valor) * 100)) for valor in valores)
+    return Decimal(centimos).scaleb(-2).quantize(Decimal("0.01"))
+
+
 def porcentaje(numerador: int, denominador: int) -> Decimal | None:
     """Porcentaje exacto a dos decimales, con la mitad hacia arriba.
 
@@ -118,7 +133,7 @@ def pct_repiten(pedidos_sel: pd.DataFrame) -> Decimal | None:
     return porcentaje(int((por_persona >= 2).sum()), len(por_persona))
 
 
-def importe_pagos(pagos_sel: pd.DataFrame) -> float | None:
+def importe_pagos(pagos_sel: pd.DataFrame) -> Decimal | None:
     """4. Importe registrado en pagos, en BRL, de los pedidos seleccionados.
 
     `pagos_sel` ya viene restringido por `restringir_por_pedidos`. Se suma la
@@ -135,7 +150,7 @@ def importe_pagos(pagos_sel: pd.DataFrame) -> float | None:
     """
     if pagos_sel.empty:
         return None
-    return round(float(pagos_sel["importe"].sum()), 2)
+    return suma_exacta(pagos_sel["importe"])
 
 
 def cobertura_de_pagos(pedidos_sel: pd.DataFrame,
@@ -219,9 +234,15 @@ def pagos_por_estado(pedidos_sel: pd.DataFrame,
         return pd.DataFrame({"estado_cliente": [], "importe": []})
 
     estados = pedidos_sel[["pedido", "estado_cliente"]]
+    # `validate="m:1"` vigila que la unión no multiplique filas. Con una
+    # clave de pedido repetida lanzaría MergeError, pero eso ya no puede
+    # llegar aquí: `tablas.revisar_salida` lo bloquea al leer.
     unido = pagos_sel.merge(estados, on="pedido", how="inner", validate="m:1")
+    # La suma es exacta en céntimos; el float es solo para que Plotly pueda
+    # dibujar la barra.
     agregado = (unido.groupby("estado_cliente", dropna=False)["importe"]
-                .sum().round(2).reset_index())
+                .apply(lambda serie: float(suma_exacta(serie)))
+                .reset_index())
     return (agregado.sort_values(["importe", "estado_cliente"],
                                  ascending=[False, True])
             .reset_index(drop=True))
@@ -283,7 +304,8 @@ def importe_productos_por(articulos_sel: pd.DataFrame,
         datos[columna_etiqueta] = datos[columna_etiqueta].replace("", pd.NA)
 
     agregado = (datos.groupby(clave, dropna=False)["precio"]
-                .sum().round(2).reset_index()
+                .apply(lambda serie: float(suma_exacta(serie)))
+                .reset_index()
                 .rename(columns={clave: "grupo", "precio": "importe"}))
 
     if columna_etiqueta is None:
