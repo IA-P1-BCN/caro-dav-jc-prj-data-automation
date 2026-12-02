@@ -178,12 +178,20 @@ El intervalo SHALL incluir ambos días completos: desde las
 00:00:00 del inicio hasta antes de las 00:00:00 del día posterior al fin. Inicio posterior a fin
 SHALL mostrar error comprensible, sin ejecutar un cálculo ambiguo. Sin restricción geográfica
 SHALL significar todos los estados; selección explícita sin coincidencias da conjunto vacío.
+Una lista explícitamente vacía SHALL significar ningún estado (cero pedidos), no todos.
+La interfaz SHALL comenzar con todos los estados seleccionados; desmarcarlos todos deja cero
+pedidos. En los ejemplos, `states: null` significa sin restricción y `states: []` ninguno.
 Los estados elegibles SHALL derivarse de los pedidos de la generación completa; no desaparecer
 por aplicar otro filtro. Fecha inicial/final predeterminadas SHALL cubrir esa generación.
 
 #### Scenario: Inclusive end date
 - **WHEN** se selecciona hasta 2017-01-31 y hay compra a las 23:59:59 de ese día
 - **THEN** se incluye; una compra el 2017-02-01 a las 00:00:00 se excluye
+
+#### Scenario: Explicitly empty state selection
+- **WHEN** se desmarcan todos los estados o se proporciona una lista de estados vacía
+- **THEN** la selección no contiene pedidos y se aplica la presentación de conjunto vacío
+- **AND** quitar la restricción geográfica es una operación distinta, que incluye todos los estados
 
 ### Requirement: KPI definitions
 Sobre los pedidos seleccionados S, el dashboard SHALL mostrar cinco indicadores según las

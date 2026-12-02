@@ -12,5 +12,7 @@
 - [ ] 2.3 Obtener revisión de Juan Carlos y Carolay; resolver discrepancias de consumidores.
 - [ ] 2.4 Integrar mediante merge autorizado por separado y comprobar main.
 - [x] 2.5 Verificar las correcciones de revisión: ejemplos vacíos, ZIP ficticios, origen real y OpenSpec.
+- [x] 2.6 Atender observaciones de Carolay con validación monetaria, selección vacía explícita,
+  evidencia de medios de pago y once pruebas aisladas adicionales; repetir origen real y OpenSpec.
 
 Preparación: David Lafuente (@davidlafuentem), con asistencia de OpenCode.

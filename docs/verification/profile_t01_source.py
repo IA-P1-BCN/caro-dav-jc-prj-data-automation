@@ -2,6 +2,7 @@
 
 David Lafuente (@davidlafuentem), assisted by OpenCode. No downloads or extraction.
 Default: JSON to stdout. --check compares to a committed snapshot without writing.
+Use python3 -B to avoid Python bytecode-cache writes for the shared helper import.
 """
 
 import argparse
@@ -14,6 +15,8 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+
+from t01_values import read_installments, read_money
 
 
 FILES = {
@@ -44,18 +47,18 @@ def profile(path):
                 values = tuple(row[c] for c in columns)
                 exact_extra += values in seen
                 seen.add(values)
-                nulls.update(c for c, value in row.items() if value == '')
+                nulls.update(c for c, value in row.items() if value is None or value == '')
                 if keys:
                     key = tuple(row[k] for k in keys)
                     key_counts[key] += 1
-                    missing_key += any(value == '' for value in key)
+                    missing_key += any(value is None or value == '' for value in key)
                 if name == 'geolocation':
                     geo_prefixes.add(row['geolocation_zip_code_prefix'])
                 else:
                     records.append(row)
             stats = {'file': filename, 'sha256': hashlib.sha256(raw).hexdigest(), 'rows': count,
-                     'nulls': dict(nulls), 'key': keys, 'key_missing_rows': missing_key,
-                     'key_extra_rows': sum(n - 1 for n in key_counts.values()),
+                     'nulls': dict(nulls), 'key': keys, 'key_missing_rows': missing_key if keys else None,
+                     'key_extra_rows': sum(n - 1 for n in key_counts.values()) if keys else None,
                      'exact_duplicate_extra_rows': exact_extra}
             if name == 'geolocation':
                 stats['distinct_postal_prefixes'] = len(geo_prefixes)
@@ -100,7 +103,8 @@ def profile(path):
     }
     result['amounts'] = {}
     for table, field in [('order_items', 'price'), ('order_items', 'freight_value'), ('order_payments', 'payment_value')]:
-        values = [Decimal(r[field]) for r in tables[table]]
+        values = [read_money(r[field], f'{FILES[table][0]}, CSV record {i}, field {field}')
+                  for i, r in enumerate(tables[table], start=2)]
         result['amounts'][field] = {'negative': sum(v < 0 for v in values),
                                    'zero': sum(v == 0 for v in values),
                                    'sum_all': str(sum(values, Decimal('0.00')))}
@@ -114,7 +118,10 @@ def profile(path):
         'review_id_extra_rows': len(tables['order_reviews']) - len({r['review_id'] for r in tables['order_reviews']}),
         'order_product_groups_multiple': sum(n > 1 for n in Counter((r['order_id'], r['product_id'])
             for r in tables['order_items']).values()),
-        'installments_zero': sum(int(r['payment_installments']) == 0 for r in tables['order_payments']),
+        'installments_zero': sum(read_installments(r['payment_installments'],
+            f'{FILES["order_payments"][0]}, CSV record {i}, field payment_installments') == 0
+            for i, r in enumerate(tables['order_payments'], start=2)),
+        'payment_type_counts': dict(Counter(r['payment_type'] for r in tables['order_payments'])),
     }
     totals = {'products': Decimal('0.00'), 'freight': Decimal('0.00'),
               'payments': Decimal('0.00'), 'wrong_direct_join_payments': Decimal('0.00')}
@@ -154,7 +161,10 @@ def main():
     parser.add_argument('zip', type=Path, help='Local original ZIP; never modified')
     parser.add_argument('--check', type=Path, help='Compare all observed results to JSON snapshot')
     args = parser.parse_args()
-    result = profile(args.zip)
+    try:
+        result = profile(args.zip)
+    except ValueError as error:
+        raise SystemExit(f'FAIL: {error}; no complete profile emitted') from None
     if args.check:
         expected = json.loads(args.check.read_text(encoding='utf-8'))
         if result != expected:

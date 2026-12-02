@@ -48,9 +48,26 @@ Hallazgos que motivan reglas del contrato:
 - Unir directamente artículos y pagos multiplica importes. La cifra inflada del snapshot es
   un contraejemplo diagnóstico, nunca un factor de corrección aplicable a los datos.
 
+En los **96.478 pedidos entregados** de esta copia, sumar sus pagos tras unirlos directamente
+con sus artículos por pedido da **19.776.160,44 BRL**, frente a **15.422.461,77 BRL** sumando cada
+registro de pago una vez: `(19.776.160,44 / 15.422.461,77 - 1) × 100 = 28,23 %` de inflación
+(redondeado a dos decimales). El ~26 % del enunciado no se reproduce con esta población y esta
+unión; no se ha verificado qué población/unión se usó allí. No es una constante universal.
+
+Los cinco códigos de medio de pago están respaldados por
+`additional_checks.payment_type_counts` en el snapshot, no por una lista incrustada en el
+perfilador. `not_defined` es un valor observado, aunque el contrato lo trata como advertencia.
+En geolocalización, `key: []` y los dos recuentos de clave `null` significan **no aplicable**:
+no se definió ni comprobó una clave. Cero, en tablas con clave, sí significa comprobado sin casos.
+
 ## Límites
 
 El perfilado lee CSV con biblioteca estándar, cuenta registros completos (incluidos campos
 multilínea), compara claves, relaciones, importes con Decimal y fechas de retrasos. No valida
 el ETL futuro, el esquema de MySQL, los gráficos, el cobro bancario ni una precisión geográfica
 operativa. La revisión de los compañeros y pruebas integradas Mac/Windows siguen pendientes.
+
+Actualización de evidencia tras revisión de Carolay (2026-12-02): solo se añaden frecuencias de
+medios de pago y se aclara la no aplicabilidad de clave geográfica. Hashes, filas e importes del
+origen no cambian. Valores monetarios/cuotas vacíos o inválidos interrumpen el perfilado con
+archivo, número de registro CSV y campo; no se emite un JSON parcial aparentemente completo.

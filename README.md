@@ -27,7 +27,7 @@ Las fórmulas, denominadores y reglas de cobertura se mantienen únicamente en l
 Comprobación de los ejemplos (Python 3.10+; en Windows puede usarse `py -3`):
 
 ```bash
-python3 docs/verification/check_t01_examples.py
+python3 -B docs/verification/check_t01_examples.py
 ```
 
 Esta entrega **especifica el comportamiento futuro** y comprueba ejemplos y datos de origen.

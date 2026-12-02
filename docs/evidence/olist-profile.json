@@ -110,8 +110,8 @@
       "rows": 1000163,
       "nulls": {},
       "key": [],
-      "key_missing_rows": 0,
-      "key_extra_rows": 0,
+      "key_missing_rows": null,
+      "key_extra_rows": null,
       "exact_duplicate_extra_rows": 261831,
       "distinct_postal_prefixes": 19015
     },
@@ -186,7 +186,14 @@
   "additional_checks": {
     "review_id_extra_rows": 814,
     "order_product_groups_multiple": 7088,
-    "installments_zero": 2
+    "installments_zero": 2,
+    "payment_type_counts": {
+      "credit_card": 76795,
+      "boleto": 19784,
+      "voucher": 5775,
+      "debit_card": 1529,
+      "not_defined": 3
+    }
   },
   "delivered_totals": {
     "products": "13221498.11",

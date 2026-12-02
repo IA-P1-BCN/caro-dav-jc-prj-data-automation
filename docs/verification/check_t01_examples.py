@@ -1,7 +1,7 @@
 """Acceptance examples only; not an ETL or dashboard implementation.
 
 David Lafuente (@davidlafuentem), assisted by OpenCode. Python standard library.
-Run without network, databases, Docker or file writes.
+Run with python3 -B: no network, databases, Docker or bytecode-cache writes.
 """
 
 import copy
@@ -10,6 +10,8 @@ from collections import Counter
 from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
+
+from t01_values import format_money, read_money
 
 
 def require(condition, message):
@@ -53,13 +55,22 @@ def evaluate(data, case):
             continue
         valid += 1
         late += actual.date() > estimated.date()
-    money = lambda rows, field: format(sum((Decimal(r[field]) for r in rows), Decimal('0.00')), '.2f')
+    def money(rows, field):
+        values = []
+        for index, row in enumerate(rows, start=1):
+            value = read_money(row[field], f'example order={row["order"]}, record={index}, field={field}')
+            require(value > 0 if field == 'price' else value >= 0, f'Invalid sign for {field}')
+            values.append(value)
+        return format_money(sum(values, Decimal('0.00')))
+
     return {
         'orders': len(ids), 'people': len(people),
         'repeat_percent': percent(sum(n >= 2 for n in people.values()), len(people)),
+        # Missing payments are allowed with coverage; zero is meaningful only if records exist.
         'payments': money(payments, 'value') if payments else None,
         'missing_payment_orders': len(ids - paid_orders),
         'late_percent': percent(late, valid), 'excluded_dates': len(ids) - valid,
+        # A selected order without items violates the contract (checked by ETL, not this oracle).
         'products': money(items, 'price') if selected else None,
         'freight': money(items, 'freight') if selected else None,
     }
@@ -107,7 +118,7 @@ def main():
         print('PASS invalid interval rejected; zero payment distinguished from absence')
     else:
         raise ValueError('Invalid interval unexpectedly accepted')
-    print('OK: 7 acceptance scenarios + 3 targeted checks. Not an ETL integration test.')
+    print(f'OK: {len(data["cases"])} acceptance scenarios + 3 targeted checks. Not an ETL integration test.')
 
 
 if __name__ == '__main__':
