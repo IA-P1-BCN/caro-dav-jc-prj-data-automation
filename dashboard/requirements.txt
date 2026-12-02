@@ -1,0 +1,16 @@
+# Dependencias del contenedor dashboard.
+#
+# PROPUESTA, no acuerdo. T02 (#2) es quien define las "dependencias comunes"
+# del repositorio: si allí se decide un único archivo en la raíz, este se
+# borra y el Dockerfile apunta al otro.
+#
+# El argumento para tenerlo separado: el dashboard no se conecta a MySQL
+# (criterio de aceptación de T07), así que no necesita sqlalchemy ni
+# mysql-connector-python. Con un requirements común los instalaría igual.
+
+streamlit==1.40.2
+pandas==2.2.3
+plotly==5.24.1
+
+# Solo para las pruebas; no hace falta en la imagen:
+#   pytest==8.3.4
