@@ -99,6 +99,71 @@ def test_un_bloqueo_nombra_todos_los_problemas():
     assert "claves_duplicadas_pagos: 1" in mensaje
 
 
+def test_un_importe_invalido_bloquea_y_dice_donde():
+    """Cuatro formas de importe inválido, cada una con su motivo.
+
+    Antes, el negativo y los tres decimales se aceptaban en silencio —uno
+    restaba del total y el otro hacía desaparecer dinero al redondear— y el
+    texto o el campo vacío daban un traceback en pantalla. Lo señaló David
+    al revisar.
+    """
+    casos = {
+        "-100.00": "mayor o igual",
+        "100.005": "no cumple el formato",
+        "cien": "no cumple el formato",
+        "": "obligatoria y viene vacía",
+    }
+    for valor, esperado in casos.items():
+        with tempfile.TemporaryDirectory() as temporal:
+            carpeta = ayudas.copiar_fixtures(temporal)
+            ruta = carpeta / config.ARCHIVOS["pagos"]
+            ruta.write_text(
+                ruta.read_text(encoding="utf-8")
+                .replace("credit_card,1,100.00", "credit_card,1," + valor),
+                encoding="utf-8")
+            try:
+                tablas.leer_salida(carpeta)
+            except tablas.SalidaInvalida as error:
+                mensaje = str(error)
+            else:
+                raise AssertionError("no bloqueó con {!r}".format(valor))
+
+        assert "pagos.csv, registro 2, columna importe" in mensaje, valor
+        assert esperado in mensaje, valor
+
+
+def test_un_precio_de_cero_bloquea():
+    """El contrato: «price … Mayor que cero en este contrato inicial»."""
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        ruta = carpeta / config.ARCHIVOS["articulos"]
+        ruta.write_text(
+            ruta.read_text(encoding="utf-8")
+            .replace("bed_bath_table,100.00", "bed_bath_table,0.00"),
+            encoding="utf-8")
+
+        try:
+            tablas.leer_salida(carpeta)
+        except tablas.SalidaInvalida as error:
+            assert "columna precio" in str(error)
+            assert "mayor que 0" in str(error)
+        else:
+            raise AssertionError("tendría que haber bloqueado")
+
+
+def test_los_identificadores_se_conservan_como_texto():
+    """El contrato: «Identificadores SHALL conservarse como texto».
+
+    En Olist son hashes de 32 caracteres, pero si alguno fuese solo dígitos,
+    convertirlo a número perdería los ceros de delante y rompería la unión.
+    """
+    tres = tablas.leer_todas(config.DIRECTORIO_FIXTURES)
+
+    for tabla, columna in (("pedidos", "pedido"), ("articulos", "producto"),
+                           ("pagos", "tipo")):
+        assert isinstance(tres[tabla][columna].iloc[0], str), (tabla, columna)
+
+
 def test_las_fixtures_se_leen_sin_bloqueos_ni_advertencias():
     salida = tablas.leer_salida(config.DIRECTORIO_FIXTURES)
 

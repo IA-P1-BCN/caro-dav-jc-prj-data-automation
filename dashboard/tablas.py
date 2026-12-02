@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -34,6 +35,52 @@ MAPAS = {
     "articulos": config.ARTICULOS,
     "pagos": config.PAGOS,
 }
+
+# El contrato: «Dinero SHALL ser decimal exacto en BRL con dos decimales y
+# sin miles» y «Enteros SHALL escribirse sin parte decimal». Se comprueba el
+# texto del CSV, no el número ya convertido: `100.005` convertido a float y
+# redondeado daría 100,00 y el dinero desaparecería sin que nadie lo note.
+PATRONES = {
+    "dinero": re.compile(r"-?[0-9]+(?:\.[0-9]{1,2})?"),
+    "entero": re.compile(r"-?[0-9]+"),
+}
+
+
+def _numero_valido(texto: str, tipo: str, ubicacion: str):
+    """Convierte un valor numérico del CSV o explica por qué no se puede."""
+    if texto == "":
+        raise SalidaInvalida(
+            "{}: la columna es obligatoria y viene vacía".format(ubicacion))
+    if PATRONES[tipo].fullmatch(texto) is None:
+        esperado = ("decimal con punto y hasta dos decimales, sin separador "
+                    "de miles ni exponente" if tipo == "dinero"
+                    else "entero sin parte decimal")
+        raise SalidaInvalida(
+            "{}: «{}» no cumple el formato del contrato ({}). Redondearlo no "
+            "es una correccion.".format(ubicacion, texto[:32], esperado))
+    return float(texto) if tipo == "dinero" else int(texto)
+
+
+def _convertir_numeros(tabla: pd.DataFrame, clave: str,
+                       ruta: Path) -> pd.DataFrame:
+    """Comprueba y convierte las columnas numéricas de una tabla."""
+    for columna, (tipo, minimo, admite) in config.NUMEROS[clave].items():
+        valores = []
+        # El registro 1 es la cabecera, así que las filas empiezan en 2.
+        for posicion, bruto in enumerate(tabla[columna], start=2):
+            ubicacion = "{}, registro {}, columna {}".format(
+                ruta.name, posicion, columna)
+            valor = _numero_valido(str(bruto), tipo, ubicacion)
+            if valor < minimo or (valor == minimo and not admite):
+                raise SalidaInvalida(
+                    "{}: {} no cumple la regla del contrato ({} que {}). "
+                    "No se corrige ni se descarta.".format(
+                        ubicacion, valor,
+                        "mayor o igual" if admite else "mayor",
+                        minimo))
+            valores.append(valor)
+        tabla[columna] = valores
+    return tabla
 
 
 def salida_completa(directorio: Path) -> bool:
@@ -85,7 +132,11 @@ def leer_tabla(directorio: Path, clave: str) -> pd.DataFrame:
         raise SalidaNoDisponible("Falta {} en {}.".format(ruta.name,
                                                           directorio))
     try:
-        bruto = pd.read_csv(ruta)
+        # Todo como texto y sin interpretar nulos: así el nulo del contrato
+        # (campo vacío) se conserva tal cual, los identificadores no se
+        # convierten a número, y los importes se pueden comprobar antes de
+        # convertirlos.
+        bruto = pd.read_csv(ruta, dtype=str, keep_default_na=False)
     except Exception as error:  # vacío, corrupto, codificación inesperada
         raise SalidaNoDisponible(
             "No se pudo leer {}: {}".format(ruta.name, error)) from error
@@ -108,7 +159,7 @@ def leer_tabla(directorio: Path, clave: str) -> pd.DataFrame:
                                         format=config.FORMATO_FECHA_CSV,
                                         errors="coerce")
 
-    return tabla
+    return _convertir_numeros(tabla, clave, ruta)
 
 
 def leer_todas(directorio: Path) -> dict[str, pd.DataFrame]:

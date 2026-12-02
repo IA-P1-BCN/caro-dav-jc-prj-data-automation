@@ -89,6 +89,26 @@ CLAVES = {
     "pagos": ["pedido", "secuencia"],
 }
 
+# Columnas numéricas y su regla, tal como las fija el contrato. Se comprueban
+# antes de convertirlas, leyendo el texto del CSV: así se detecta un importe
+# con tres decimales o con separador de miles, que al convertirlo a número se
+# redondearía en silencio y haría desaparecer dinero.
+#
+#   nombre interno -> (tipo, mínimo permitido, se admite el mínimo)
+NUMEROS = {
+    "articulos": {
+        "articulo": ("entero", 1, True),    # «Mayor que cero»
+        "precio": ("dinero", 0, False),     # «Mayor que cero»
+        "flete": ("dinero", 0, True),       # «Mayor o igual que cero»
+    },
+    "pagos": {
+        "secuencia": ("entero", 1, True),   # «Mayor que cero»
+        "cuotas": ("entero", 0, True),      # «Mayor o igual que cero»
+        "importe": ("dinero", 0, True),     # «Mayor o igual que cero»
+    },
+    "pedidos": {},
+}
+
 # Etiquetas y unidades que la interfaz muestra explícitamente (T08).
 MONEDA = "BRL"
 POBLACION = "delivered"
