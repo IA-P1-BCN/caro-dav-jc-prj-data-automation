@@ -1,11 +1,7 @@
 # caro-dav-jc-prj-data-automation
 
-Automatización **MySQL → ETL en Python → CSV → dashboard en Streamlit** sobre el dataset público de
-Olist (99.441 pedidos, 2016–2018). El enunciado está en
-[Factoria-F5-madrid/IA-project-data-automation](https://github.com/Factoria-F5-madrid/IA-project-data-automation).
-
-Equipo: Juan Carlos ([@jcxk](https://github.com/jcxk)), Carolay ([@carovasq](https://github.com/carovasq))
-y David ([@davidlafuentem](https://github.com/davidlafuentem)).
+Proyecto educativo **MySQL → ETL Python → tres CSV → Streamlit**, a partir de
+[Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce).
 
 ## Inicio rápido
 Necesitáis Docker con Compose v2 y [Task](https://taskfile.dev). La guía completa para Mac y Windows
@@ -22,6 +18,25 @@ task db:import    # importa las 9 tablas (se niega si ya existen)
 task db:counts    # recuentos por tabla y pedidos por estado
 task --list       # todos los comandos
 ```
+
+## T01 · Contrato inicial de datos
+
+- [Especificación autorizada](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md):
+  columnas, claves, cinco indicadores, cuatro gráficos, filtros y reglas de calidad.
+- [Manual de comprobación](docs/verification/T01.md): revisión documental, ejemplos ejecutables
+  sin Docker y reproducción opcional del perfilado de los nueve CSV reales.
+- [Evidencia del origen](docs/evidence/T01-source-profile.md): hallazgos observados y límites.
+- [Propuesta y estado de revisión](openspec/changes/define-initial-data-contract/proposal.md).
+
+Comprobación de los ejemplos (Python 3.10+; en Windows puede usarse `py -3`):
+
+```bash
+python3 docs/verification/check_t01_examples.py
+```
+
+Esta entrega **especifica el comportamiento futuro** y comprueba ejemplos y datos de origen.
+No implementa ni verifica todavía la ETL, MySQL o Streamlit. No ejecutar comandos de despliegue
+que no existan en esta rama. OpenSpec y la estructura común de herramientas pertenecen a T02.
 
 ## Documentación
 - [docs/setup-docker.md](docs/setup-docker.md): instalación, parar vs. destruir y reimportación.
@@ -41,6 +56,8 @@ Los CSV no están en Git. Se descargan de la release `data-v1` de este repo y se
 Cada PR añade aquí una entrada con lo que aporta y cómo probarlo
 (véase [docs/agents/workflow.md](docs/agents/workflow.md)).
 
+- **T01 (#1): Contrato inicial de datos.** Especificación OpenSpec de los tres CSV, los cinco
+  indicadores, los gráficos y los filtros, con ejemplos comprobables. Detalle en la sección T01.
 - **T03 (#3): Docker Compose + importación Olist en MySQL**
   - MySQL 8.4.13 con healthcheck, volumen persistente y puerto solo en localhost.
   - El dataset se distribuye como release del repo con verificación SHA-256.
@@ -48,3 +65,13 @@ Cada PR añade aquí una entrada con lo que aporta y cómo probarlo
     a reimportar sobre tablas existentes.
   - Comandos con Task; `task demo` hace el recorrido completo. Pruebas: `task lint` y `task test`.
   - Evidencias en [docs/verification/T03.md](docs/verification/T03.md).
+
+## Equipo y atribución
+
+Juan Carlos ([@jcxk](https://github.com/jcxk)), Carolay
+([@carovasq](https://github.com/carovasq)) y David Lafuente
+([@davidlafuentem](https://github.com/davidlafuentem)). Documentación de T01 preparada por
+David Lafuente con asistencia de OpenCode; revisión de los compañeros pendiente.
+Infraestructura y dataset de T03 preparados por Juan Carlos con asistencia de Claude Code.
+Datos originales: Olist, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+Enunciado: [Factoria F5 Madrid](https://github.com/Factoria-F5-madrid/IA-project-data-automation).
