@@ -13,6 +13,7 @@ import tempfile
 
 import ayudas
 import config
+import metrics
 import tablas
 
 
@@ -118,3 +119,130 @@ def test_una_advertencia_no_bloquea():
 
     assert salida["advertencias"] == {"pedidos_fuera_de_delivered": 1}
     assert len(salida["tablas"]["pedidos"]) == 10
+
+
+# ---------------------------------------------------------------------------
+# Identidad de la generación
+#
+# Es lo que hace que la caché de Streamlit no perpetúe cifras anteriores: la
+# huella entra como argumento de la función cacheada, así que al cambiar, lo
+# guardado se descarta. Lo que se prueba aquí es el mecanismo —que la huella
+# cambie cuando debe y solo cuando debe—, no el comportamiento interno de la
+# caché de Streamlit, que no se puede ejercitar sin la interfaz.
+# ---------------------------------------------------------------------------
+
+def test_una_salida_completa_tiene_huella():
+    assert tablas.identidad_salida(config.DIRECTORIO_FIXTURES)
+
+
+def test_si_falta_un_archivo_la_huella_esta_vacia():
+    """La huella vacía es lo que hace que la pantalla diga que no hay datos."""
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        (carpeta / config.ARCHIVOS["pagos"]).unlink()
+
+        assert tablas.identidad_salida(carpeta) == ""
+
+
+def test_regenerar_un_csv_cambia_la_huella():
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        antes = tablas.identidad_salida(carpeta)
+
+        ayudas.envejecer(carpeta / config.ARCHIVOS["pedidos"])
+        despues = tablas.identidad_salida(carpeta)
+
+    assert antes and despues
+    assert antes != despues
+
+
+def test_con_manifiesto_manda_el_id_de_ejecucion():
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        ayudas.escribir_manifiesto(carpeta, id_ejecucion="gen-A")
+
+        assert tablas.identidad_salida(carpeta) == "manifiesto:gen-A"
+
+        ayudas.escribir_manifiesto(carpeta, id_ejecucion="gen-B")
+        assert tablas.identidad_salida(carpeta) == "manifiesto:gen-B"
+
+
+def test_un_manifiesto_ilegible_no_rompe_nada():
+    """Se cae al apaño de los mtime en vez de fallar."""
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        (carpeta / config.ARCHIVO_MANIFIESTO).write_text("{roto",
+                                                         encoding="utf-8")
+
+        assert tablas.leer_manifiesto(carpeta) is None
+        assert tablas.identidad_salida(carpeta).startswith("mtime:")
+
+
+def test_la_fecha_y_las_advertencias_salen_del_manifiesto():
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        ayudas.escribir_manifiesto(
+            carpeta, id_ejecucion="gen-A", fecha="2026-12-02T09:00:00",
+            advertencias={"pedidos_sin_fecha_entrega": 8})
+
+        salida = tablas.leer_salida(carpeta)
+
+    assert salida["fecha_datos"] == "2026-12-02T09:00:00"
+    assert salida["advertencias"]["pedidos_sin_fecha_entrega"] == 8
+
+
+def test_sin_manifiesto_la_fecha_es_la_del_archivo():
+    salida = tablas.leer_salida(config.DIRECTORIO_FIXTURES)
+    # Formato aproximado del apaño: YYYY-MM-DD HH:MM
+    assert len(salida["fecha_datos"]) == 16
+
+
+# ---------------------------------------------------------------------------
+# Segunda generación: el criterio de T07 sobre no perpetuar cifras
+#
+# Totales calculados a mano:
+#   A = las diez fixtures         -> 10 pedidos, 8 personas, 1.463,00
+#   B = sin los pedidos O09/O10   ->  8 pedidos, 6 personas, 1.265,00
+#     (1.463,00 - 77,00 de O09 - 121,00 de O10)
+# ---------------------------------------------------------------------------
+
+def cifras_de(salida) -> dict:
+    """Lo mismo que calcula la pantalla, sin filtros."""
+    pedidos = metrics.filtrar_pedidos(salida["tablas"]["pedidos"])
+    pagos = metrics.restringir_por_pedidos(salida["tablas"]["pagos"], pedidos)
+    return {
+        "pedidos": metrics.n_pedidos(pedidos),
+        "personas": metrics.n_personas(pedidos),
+        "importe": metrics.importe_pagos(pagos),
+    }
+
+
+def test_una_segunda_generacion_no_arrastra_las_cifras_anteriores():
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        ayudas.escribir_manifiesto(carpeta, id_ejecucion="gen-A",
+                                   fecha="2026-12-02T09:00:00")
+        primera = tablas.leer_salida(carpeta)
+        huella_a = tablas.identidad_salida(carpeta)
+
+        assert cifras_de(primera) == {"pedidos": 10, "personas": 8,
+                                      "importe": 1463.00}
+        assert primera["fecha_datos"] == "2026-12-02T09:00:00"
+
+        # El ETL vuelve a ejecutarse y publica una salida sin dos pedidos.
+        for nombre in config.ARCHIVOS.values():
+            ayudas.quitar_filas(carpeta / nombre, ["O09", "O10"])
+        ayudas.escribir_manifiesto(carpeta, id_ejecucion="gen-B",
+                                   fecha="2026-12-02T18:30:00")
+        segunda = tablas.leer_salida(carpeta)
+        huella_b = tablas.identidad_salida(carpeta)
+
+    assert cifras_de(segunda) == {"pedidos": 8, "personas": 6,
+                                  "importe": 1265.00}
+    assert segunda["fecha_datos"] == "2026-12-02T18:30:00"
+    assert huella_a != huella_b
+    assert segunda["advertencias"] == {}
+
+    # Y la primera lectura conserva sus propias cifras: no se contaminan.
+    assert cifras_de(primera) == {"pedidos": 10, "personas": 8,
+                                  "importe": 1463.00}
