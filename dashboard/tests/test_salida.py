@@ -9,6 +9,7 @@ Solo pandas y las fixtures. Nada de Streamlit ni de MySQL.
 
 from __future__ import annotations
 
+import pathlib
 import tempfile
 from decimal import Decimal
 
@@ -120,6 +121,62 @@ def test_una_advertencia_no_bloquea():
 
     assert salida["advertencias"] == {"pedidos_fuera_de_delivered": 1}
     assert len(salida["tablas"]["pedidos"]) == 10
+
+
+# ---------------------------------------------------------------------------
+# De qué carpeta se lee
+# ---------------------------------------------------------------------------
+
+def test_sin_ninguna_salida_se_usa_la_demostracion(monkeypatch):
+    with tempfile.TemporaryDirectory() as temporal:
+        monkeypatch.delenv(config.VARIABLE_ENTORNO_DATOS, raising=False)
+        monkeypatch.setattr(config, "DIRECTORIO_SALIDA",
+                            pathlib.Path(temporal) / "output")
+
+        carpeta, es_demo = tablas.directorio_datos()
+
+    assert es_demo
+    assert carpeta == config.DIRECTORIO_FIXTURES
+
+
+def test_una_salida_a_medias_no_cae_en_la_demostracion(monkeypatch):
+    """Si existe alguno de los tres archivos, alguien ejecutó el ETL.
+
+    Pasar a la demostración en silencio haría que quien mire crea que esos
+    son sus datos. Lo señaló jcxk al revisar la integración con T03.
+    """
+    with tempfile.TemporaryDirectory() as temporal:
+        salida = ayudas.copiar_fixtures(pathlib.Path(temporal) / "output")
+        (salida / config.ARCHIVOS["pagos"]).unlink()
+
+        monkeypatch.delenv(config.VARIABLE_ENTORNO_DATOS, raising=False)
+        monkeypatch.setattr(config, "DIRECTORIO_SALIDA", salida)
+
+        carpeta, es_demo = tablas.directorio_datos()
+        assert not es_demo
+        assert carpeta == salida
+
+        try:
+            tablas.leer_salida(carpeta)
+        except tablas.SalidaNoDisponible as error:
+            mensaje = str(error)
+        else:
+            raise AssertionError("tendría que haber avisado")
+
+    assert "incompleta" in mensaje
+    assert config.ARCHIVOS["pagos"] in mensaje
+
+
+def test_una_salida_completa_se_lee_y_no_es_demostracion(monkeypatch):
+    with tempfile.TemporaryDirectory() as temporal:
+        salida = ayudas.copiar_fixtures(pathlib.Path(temporal) / "output")
+        monkeypatch.delenv(config.VARIABLE_ENTORNO_DATOS, raising=False)
+        monkeypatch.setattr(config, "DIRECTORIO_SALIDA", salida)
+
+        carpeta, es_demo = tablas.directorio_datos()
+        assert not es_demo
+        assert carpeta == salida
+        assert len(tablas.leer_salida(carpeta)["tablas"]["pedidos"]) == 10
 
 
 # ---------------------------------------------------------------------------

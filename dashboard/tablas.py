@@ -8,6 +8,7 @@ de la caché y del manifiesto, que viven en `data_loader.py`.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -38,6 +39,37 @@ MAPAS = {
 def salida_completa(directorio: Path) -> bool:
     return all((directorio / nombre).is_file()
                for nombre in config.ARCHIVOS.values())
+
+
+def salida_iniciada(directorio: Path) -> bool:
+    """Existe al menos uno de los tres archivos.
+
+    Sirve para distinguir «aquí no se ha ejecutado nada» de «hay una
+    generación a medio escribir», que no son lo mismo para quien mira.
+    """
+    return any((directorio / nombre).is_file()
+               for nombre in config.ARCHIVOS.values())
+
+
+def directorio_datos() -> tuple[Path, bool]:
+    """Decide qué carpeta leer. Devuelve (directorio, es_demo).
+
+    Orden: la variable de entorno manda; si no está, la salida real del ETL;
+    y si no hay nada, las fixtures en modo demostración.
+
+    Una salida **a medias** no se trata como «no hay salida». Si existe
+    alguno de los tres archivos es que alguien ejecutó el ETL, y entonces el
+    dashboard tiene que decir que está incompleta en vez de pasar a la
+    demostración sin avisar: quien la viera creería que esos son sus datos.
+    """
+    ruta_configurada = os.environ.get(config.VARIABLE_ENTORNO_DATOS)
+    if ruta_configurada:
+        return Path(ruta_configurada), False
+    if salida_completa(config.DIRECTORIO_SALIDA):
+        return config.DIRECTORIO_SALIDA, False
+    if salida_iniciada(config.DIRECTORIO_SALIDA):
+        return config.DIRECTORIO_SALIDA, False
+    return config.DIRECTORIO_FIXTURES, True
 
 
 def leer_tabla(directorio: Path, clave: str) -> pd.DataFrame:
@@ -210,10 +242,18 @@ def leer_salida(directorio: Path) -> dict:
     """
     carpeta = Path(directorio)
     if not identidad_salida(carpeta):
+        faltan = [nombre for nombre in config.ARCHIVOS.values()
+                  if not (carpeta / nombre).is_file()]
+        if len(faltan) == len(config.ARCHIVOS):
+            raise SalidaNoDisponible(
+                "Todavía no hay ninguna salida en {}.\n"
+                "Hacen falta estos tres archivos: {}.".format(
+                    carpeta, ", ".join(faltan)))
         raise SalidaNoDisponible(
-            "Todavía no hay una salida completa en {}.\n"
-            "Hacen falta estos tres archivos: {}.".format(
-                carpeta, ", ".join(config.ARCHIVOS.values())))
+            "La salida de {} está incompleta: falta {}.\n"
+            "Puede ser una generación a medio escribir. El dashboard no lee "
+            "una salida parcial, porque mezclaría dos ejecuciones.".format(
+                carpeta, ", ".join(faltan)))
 
     tres = leer_todas(carpeta)
     bloqueos, avisos = revisar_salida(tres)
