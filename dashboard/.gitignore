@@ -1,0 +1,8 @@
+# Artefactos de Python dentro de dashboard/.
+#
+# PROVISIONAL: si el .gitignore de la raiz (T02, #2) ya los cubre, este
+# archivo sobra y se borra.
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
