@@ -50,12 +50,17 @@ def modo_color() -> str:
         return "claro"
 
 
-def formato_importe(valor: float, decimales: int = 2) -> str:
-    """1463.0 -> '1.463,00', o '1.463' con decimales=0.
+def formato_importe(valor) -> str:
+    """1463.0 -> '1.463,00'.
 
     Separador de miles punto y decimales coma, como se escribe en España.
+
+    Dos decimales siempre: el contrato dice que el dinero es «decimal exacto
+    en BRL con dos decimales», y la cifra tiene que poder conciliarse con la
+    de T01. El `,00` que chirriaba solo sale con las fixtures, porque son
+    cifras redondas; con datos reales el importe trae centavos.
     """
-    return ("{:,.{}f}".format(valor, decimales)
+    return ("{:,.2f}".format(valor)
             .replace(",", "\x00").replace(".", ",").replace("\x00", "."))
 
 
@@ -223,12 +228,11 @@ elif importe is None:
         "que el importe no se conoce. No es cero."
         .format(formato_entero(len(pedidos_sel))))
 else:
-    texto_importe = formato_importe(importe, decimales=0)
+    texto_importe = formato_importe(importe)
     ayuda_importe = (
         "Suma de la tabla de pagos de los pedidos seleccionados, en reales "
-        "brasileños. Importe exacto: {} BRL. Son los registros disponibles, "
-        "no la totalidad cobrada: no es beneficio, ni ingresos de Olist, ni "
-        "facturación contable.".format(formato_importe(importe)))
+        "brasileños. Son los registros disponibles, no la totalidad cobrada: "
+        "no es beneficio, ni ingresos de Olist, ni facturación contable.")
 
 c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Pedidos entregados",
@@ -242,8 +246,8 @@ c3.metric("Repiten compra",
           help="Personas con dos o más pedidos dentro de la selección. "
                "No cuenta su historial completo.")
 c4.metric("{} ({})".format(config.ETIQUETA_IMPORTE, config.MONEDA),
-          # Sin decimales: en la cifra de cabecera los centavos son ruido.
-          # El valor exacto va en la ayuda, para poder conciliar.
+          # Con los dos decimales del contrato, para que la cifra concilie
+          # con la de T01 sin abrir el globo de ayuda.
           texto_importe, help=ayuda_importe)
 c5.metric("Entregas tardías",
           formato_porcentaje(pct_tardias),

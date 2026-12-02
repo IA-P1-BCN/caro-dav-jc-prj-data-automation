@@ -57,8 +57,8 @@ Población: pedidos con estado `delivered`. Fecha de referencia: la de compra.
 Importes en **BRL**, el real brasileño: Olist es un marketplace de Brasil y el
 dataset registra el dinero en esa moneda. No se convierte a euros, porque
 haría falta un tipo de cambio y una fecha que el dataset no trae, y el
-contrato de T01 pide el importe en BRL. La cifra de cabecera se muestra sin
-centavos, con el valor exacto en su globo de ayuda.
+contrato de T01 pide el importe en BRL. Los importes llevan siempre dos
+decimales, como pide el contrato, para que la cifra concilie con la de T01.
 
 **Filtros** (barra lateral, afectan a todo):
 
