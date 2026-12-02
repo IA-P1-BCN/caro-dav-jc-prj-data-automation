@@ -344,6 +344,36 @@ def test_entregar_el_dia_estimado_no_es_retraso():
     assert excluidas == 0
 
 
+def test_se_excluye_si_el_dia_estimado_es_anterior_a_la_compra():
+    """La segunda incoherencia del contrato, que faltaba.
+
+    Una estimación anterior a la compra es imposible, aunque la entrega sí
+    sea posterior a la compra.
+    """
+    tres = cargar()
+    # O01 se compró el 10/01; se adelanta su estimación al 09/01.
+    tres["pedidos"].loc[tres["pedidos"]["pedido"] == "O01",
+                        "fecha_estimada"] = pd.Timestamp("2017-01-09")
+    pedidos = metrics.filtrar_pedidos(tres["pedidos"])
+
+    porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
+    assert excluidas == 2                      # O07 por fecha ausente, y O01
+    assert round(porcentaje, 2) == 37.50       # 3 tardíos de 8 comparables
+
+
+def test_el_dia_estimado_igual_al_de_compra_sigue_siendo_comparable():
+    """Excluye si es ANTERIOR al día de compra; el mismo día no."""
+    tres = cargar()
+    tres["pedidos"].loc[tres["pedidos"]["pedido"] == "O01",
+                        "fecha_estimada"] = pd.Timestamp("2017-01-10")
+    pedidos = metrics.filtrar_pedidos(tres["pedidos"])
+
+    porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
+    assert excluidas == 1                      # solo O07, como en la base
+    # O01 se entregó el 18/01 con estimación del 10/01: ahora es tardío.
+    assert round(porcentaje, 2) == 44.44       # 4 tardíos de 9
+
+
 def test_pedido_sin_fecha_de_entrega_se_excluye_y_se_cuenta():
     """O07 no tiene fecha de entrega: el porcentaje no es calculable."""
     pedidos, _, _ = seleccionar(desde=dt.date(2018, 3, 12),

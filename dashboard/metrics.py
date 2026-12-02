@@ -134,8 +134,16 @@ def pct_entregas_tardias(pedidos_sel: pd.DataFrame) -> tuple[float | None, int]:
     """5. % de entregas tardías, y recuento de pedidos excluidos.
 
     Se excluyen los pedidos sin fecha de entrega o sin fecha estimada, y los
-    incoherentes (entrega anterior a la compra). Se comparan días naturales:
-    entregar el día estimado, aunque sea a las 23:50, NO es retraso.
+    incoherentes. El contrato define dos incoherencias distintas:
+
+      - entrega real anterior a la compra, comparando **fecha y hora**;
+      - día estimado anterior al **día** de compra.
+
+    La segunda no es redundante: una estimación anterior a la compra es un
+    dato imposible, aunque la entrega sí sea posterior.
+
+    Se comparan días naturales: entregar el día estimado, aunque sea a las
+    23:50, NO es retraso.
 
     Devuelve (None, excluidas) si no queda ningún pedido comparable.
     """
@@ -144,7 +152,11 @@ def pct_entregas_tardias(pedidos_sel: pd.DataFrame) -> tuple[float | None, int]:
         return None, 0
 
     comparables = pedidos_sel.dropna(subset=["fecha_entrega", "fecha_estimada"])
-    coherentes = comparables["fecha_entrega"] >= comparables["fecha_compra"]
+    coherentes = (
+        (comparables["fecha_entrega"] >= comparables["fecha_compra"])
+        & (comparables["fecha_estimada"].dt.normalize()
+           >= comparables["fecha_compra"].dt.normalize())
+    )
     comparables = comparables.loc[coherentes]
     excluidas = total - len(comparables)
 
