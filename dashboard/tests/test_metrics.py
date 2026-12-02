@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime as dt
 import pathlib
 import tempfile
+from decimal import Decimal
 
 import pandas as pd
 
@@ -190,13 +191,13 @@ def test_indicadores_de_la_seleccion_completa():
     assert metrics.n_pedidos(pedidos) == 10
     assert metrics.n_personas(pedidos) == 8
     # 2 personas de 8 repiten: P1 (O01, O02) y P3 (O04, O05).
-    assert metrics.pct_repiten(pedidos) == 25.0
+    assert metrics.pct_repiten(pedidos) == Decimal("25.00")
     # 1.330,00 de productos + 133,00 de flete = 1.463,00 pagados.
     assert metrics.importe_pagos(pagos) == 1463.00
 
     porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
     # Tardías O03, O05 y O09 sobre 9 comparables; O07 no tiene fecha.
-    assert round(porcentaje, 2) == 33.33
+    assert porcentaje == Decimal("33.33")
     assert excluidas == 1
 
 
@@ -292,7 +293,7 @@ def test_quien_compro_fuera_del_periodo_no_es_repetidora():
     assert metrics.n_pedidos(pedidos) == 2       # O01 y O03
     assert metrics.n_personas(pedidos) == 2      # P1 y P2
     # Hay personas y ninguna repite: 0 % es correcto aquí, no es un hueco.
-    assert metrics.pct_repiten(pedidos) == 0.0
+    assert metrics.pct_repiten(pedidos) == Decimal("0.00")
 
 
 def test_seleccion_filtrada_por_fecha_y_estado():
@@ -303,12 +304,12 @@ def test_seleccion_filtrada_por_fecha_y_estado():
 
     assert sorted(pedidos["pedido"]) == ["O01", "O03", "O04", "O05"]
     assert metrics.n_personas(pedidos) == 3                  # P1, P2, P3
-    assert round(metrics.pct_repiten(pedidos), 2) == 33.33   # solo P3
+    assert metrics.pct_repiten(pedidos) == Decimal("33.33")   # solo P3
     # 165,00 + 88,00 + 165,00 + 66,00
     assert metrics.importe_pagos(pagos) == 484.00
 
     porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
-    assert porcentaje == 50.0    # O03 y O05 de 4
+    assert porcentaje == Decimal("50.00")    # O03 y O05 de 4
     assert excluidas == 0
 
 
@@ -340,7 +341,7 @@ def test_entregar_el_dia_estimado_no_es_retraso():
 
     assert list(pedidos["pedido"]) == ["O08"]
     porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
-    assert porcentaje == 0.0
+    assert porcentaje == Decimal("0.00")
     assert excluidas == 0
 
 
@@ -358,7 +359,7 @@ def test_se_excluye_si_el_dia_estimado_es_anterior_a_la_compra():
 
     porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
     assert excluidas == 2                      # O07 por fecha ausente, y O01
-    assert round(porcentaje, 2) == 37.50       # 3 tardíos de 8 comparables
+    assert porcentaje == Decimal("37.50")     # 3 tardíos de 8 comparables
 
 
 def test_el_dia_estimado_igual_al_de_compra_sigue_siendo_comparable():
@@ -371,7 +372,7 @@ def test_el_dia_estimado_igual_al_de_compra_sigue_siendo_comparable():
     porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
     assert excluidas == 1                      # solo O07, como en la base
     # O01 se entregó el 18/01 con estimación del 10/01: ahora es tardío.
-    assert round(porcentaje, 2) == 44.44       # 4 tardíos de 9
+    assert porcentaje == Decimal("44.44")     # 4 tardíos de 9
 
 
 def test_pedido_sin_fecha_de_entrega_se_excluye_y_se_cuenta():
@@ -481,6 +482,21 @@ def test_ranking_de_vendedores_y_categorias():
 # ---------------------------------------------------------------------------
 # Etiquetas de presentación: no deben tocar ningún cálculo
 # ---------------------------------------------------------------------------
+
+def test_el_porcentaje_redondea_la_mitad_hacia_arriba():
+    """El contrato pide «mitad hacia arriba»; Python redondea al par.
+
+    1 de 800 es 0,125 %. Hacia arriba son 0,13 %; al par, 0,12 %. La segunda
+    comprobación es lo que hacía el dashboard antes de este cambio.
+    """
+    assert metrics.porcentaje(1, 800) == Decimal("0.13")
+    assert "{:.2f}".format(100 * 1 / 800) == "0.12"
+
+    assert metrics.porcentaje(0, 10) == Decimal("0.00")
+    assert metrics.porcentaje(3, 9) == Decimal("33.33")
+    # Denominador cero: no hay nada que medir, y no es 0 %.
+    assert metrics.porcentaje(5, 0) is None
+
 
 def test_los_nombres_de_estado_solo_cambian_la_pantalla():
     assert config.nombre_estado("SP") == "SP — São Paulo"

@@ -17,6 +17,8 @@ Reglas que vienen del contrato (#1) y del enunciado:
 
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
+
 import pandas as pd
 
 from config import (ETIQUETA_SIN_CATEGORIA, GRUPO_REPITEN,
@@ -26,6 +28,25 @@ from config import (ETIQUETA_SIN_CATEGORIA, GRUPO_REPITEN,
 # PROVISIONAL: T01 (#1) menciona "tratamiento de límites de fechas" como
 # decisión pendiente. Si se acuerda otra cosa, se cambia aquí.
 LIMITES_INCLUSIVOS = True
+
+
+def porcentaje(numerador: int, denominador: int) -> Decimal | None:
+    """Porcentaje exacto a dos decimales, con la mitad hacia arriba.
+
+    El contrato lo pide así: «sin redondeo intermedio y mostrarse a dos
+    decimales con mitad hacia arriba». Se calcula con Decimal desde los dos
+    recuentos enteros y se redondea una sola vez, al final.
+
+    Con float no basta: `"{:.2f}".format(...)` redondea al par, así que un
+    valor que caiga justo en la mitad puede bajar en vez de subir, y daría
+    una cifra distinta de la de la implementación de referencia de T01.
+
+    Denominador cero devuelve None, nunca 0: no hay nada que medir.
+    """
+    if denominador == 0:
+        return None
+    exacto = Decimal(numerador) * 100 / Decimal(denominador)
+    return exacto.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 # ---------------------------------------------------------------------------
@@ -83,7 +104,7 @@ def n_personas(pedidos_sel: pd.DataFrame) -> int:
     return int(pedidos_sel["persona"].nunique())
 
 
-def pct_repiten(pedidos_sel: pd.DataFrame) -> float | None:
+def pct_repiten(pedidos_sel: pd.DataFrame) -> Decimal | None:
     """3. % de personas con al menos dos pedidos DENTRO de la selección.
 
     No es el historial completo de la persona: si alguien compró en enero y
@@ -94,7 +115,7 @@ def pct_repiten(pedidos_sel: pd.DataFrame) -> float | None:
     if pedidos_sel.empty:
         return None
     por_persona = pedidos_sel.groupby("persona")["pedido"].nunique()
-    return 100.0 * float((por_persona >= 2).sum()) / float(len(por_persona))
+    return porcentaje(int((por_persona >= 2).sum()), len(por_persona))
 
 
 def importe_pagos(pagos_sel: pd.DataFrame) -> float | None:
@@ -130,7 +151,8 @@ def cobertura_de_pagos(pedidos_sel: pd.DataFrame,
     return con_registro, len(pedidos_sel) - con_registro
 
 
-def pct_entregas_tardias(pedidos_sel: pd.DataFrame) -> tuple[float | None, int]:
+def pct_entregas_tardias(
+        pedidos_sel: pd.DataFrame) -> tuple[Decimal | None, int]:
     """5. % de entregas tardías, y recuento de pedidos excluidos.
 
     Se excluyen los pedidos sin fecha de entrega o sin fecha estimada, y los
@@ -165,7 +187,7 @@ def pct_entregas_tardias(pedidos_sel: pd.DataFrame) -> tuple[float | None, int]:
 
     tarde = (comparables["fecha_entrega"].dt.normalize()
              > comparables["fecha_estimada"].dt.normalize())
-    return 100.0 * float(tarde.mean()), excluidas
+    return porcentaje(int(tarde.sum()), len(comparables)), excluidas
 
 
 # ---------------------------------------------------------------------------

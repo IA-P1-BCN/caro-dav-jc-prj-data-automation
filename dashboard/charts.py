@@ -24,6 +24,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 import config
+from metrics import porcentaje
 
 TIPOGRAFIA = ('"Source Sans 3", "Source Sans Pro", -apple-system, '
               '"Segoe UI", Roboto, sans-serif')
@@ -36,6 +37,11 @@ MESES_ES = ("ene", "feb", "mar", "abr", "may", "jun",
 
 def _etiqueta_mes(marca) -> str:
     return "{}<br>{}".format(MESES_ES[marca.month - 1], marca.year)
+
+
+def _texto_porcentaje(valor) -> str:
+    """Dos decimales y coma, igual que en los indicadores de arriba."""
+    return "{} %".format(valor).replace(".", ",")
 
 PALETAS = {
     "claro": {
@@ -171,7 +177,9 @@ def grafico_clientes(datos: pd.DataFrame, paleta: dict,
     figura = _figura_base(paleta, altura)
     for _, fila in datos.iterrows():
         personas = int(fila["personas"])
-        cuota = 100.0 * personas / total
+        # El mismo cálculo exacto que los indicadores, para que la cifra de
+        # la barra no pueda discrepar de la de arriba.
+        cuota = porcentaje(personas, total)
         figura.add_trace(go.Bar(
             x=["Personas"], y=[personas],
             name=str(fila["grupo"]),
@@ -182,11 +190,12 @@ def grafico_clientes(datos: pd.DataFrame, paleta: dict,
             width=0.26,
             # La cifra escrita encima es lo que hace que el gráfico no
             # dependa del color para leerse.
-            text=["{:.1f} %".format(cuota) if cuota >= 8 else ""],
+            text=[_texto_porcentaje(cuota) if cuota >= 8 else ""],
             textposition="inside", insidetextanchor="middle",
             textfont=dict(color="#ffffff", size=13),
-            hovertemplate=("{}<br>%{{y:,}} personas<br>{:.1f} %"
-                           "<extra></extra>").format(fila["grupo"], cuota),
+            hovertemplate=("{}<br>%{{y:,}} personas<br>{}"
+                           "<extra></extra>").format(
+                               fila["grupo"], _texto_porcentaje(cuota)),
         ))
 
     figura.update_layout(

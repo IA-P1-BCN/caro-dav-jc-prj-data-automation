@@ -66,7 +66,9 @@ def formato_porcentaje(valor: float | None) -> str:
     """
     if valor is None:
         return config.ETIQUETA_SIN_DATOS
-    return "{:.2f} %".format(valor).replace(".", ",")
+    # `valor` llega ya como Decimal redondeado por `metrics.porcentaje`, con
+    # la mitad hacia arriba. Aquí no se vuelve a redondear.
+    return "{} %".format(valor).replace(".", ",")
 
 
 def formato_entero(valor: int) -> str:
