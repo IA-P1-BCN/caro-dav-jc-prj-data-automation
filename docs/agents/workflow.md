@@ -9,6 +9,10 @@ Acordado en las issues #1–#10. Lo que esté marcado *(pendiente)* no está dec
 - Cada PR va a `main` y necesita la aprobación de **otra** persona. El merge se autoriza aparte.
 - Hacer commit, push, PR, merge, crear releases o comentar en GitHub requiere autorización explícita
   de la persona responsable.
+- **Cerrar la issue con la PR:** si la PR completa la issue, su descripción lleva `Closes #N`. Al
+  hacer merge, GitHub cierra la issue y el Project la pasa a *Done*. `Refs #N` (o «Avanza #N»)
+  enlaza pero **no cierra**: úsalo solo en entregas parciales y cierra la issue a mano cuando
+  termine.
 - Propietarios:
   - Compose, MySQL, importación y dataset: Juan Carlos (T03/T04).
   - Contenedor ETL y CSV: David (T05/T06).

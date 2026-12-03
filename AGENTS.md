@@ -14,7 +14,7 @@ fichero. Lee solo lo que necesites. Este fichero pertenece a T02 (#2), que puede
 |---|---|
 | crear una rama, un commit o una PR, o tocar ficheros de otra persona | [docs/agents/workflow.md](docs/agents/workflow.md) |
 | tocar Docker, MySQL, el dataset, la importación o `scripts/` | [docs/agents/data-and-infra.md](docs/agents/data-and-infra.md) |
-| escribir consultas, la ETL o el dashboard | la especificación de arriba y [docs/data-provenance.md](docs/data-provenance.md) |
+| escribir consultas, la ETL o el dashboard | la especificación de arriba, [queries/README.md](queries/README.md) y [docs/data-provenance.md](docs/data-provenance.md) |
 | verificar o dejar evidencias | `docs/verification/<tarea>.md` |
 
 ## Reglas que no se saltan
@@ -23,6 +23,7 @@ fichero. Lee solo lo que necesites. Este fichero pertenece a T02 (#2), que puede
 - Los CSV originales no van en Git: `task data:fetch` los descarga de la release verificada.
 - Grano: no unas artículos con pagos (ni con reseñas) sin agregar antes.
 - Toda PR añade su entrada en `README.md` (*Cambios por PR*).
+- Una PR que completa su issue lleva `Closes #N` en la descripción. `Refs #N` no la cierra.
 - No publiques nada (releases, comentarios, merges) sin autorización de la persona responsable.
 
 ## Comandos

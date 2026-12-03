@@ -8,7 +8,7 @@ Necesitáis Docker con Compose v2 y [Task](https://taskfile.dev). La guía compl
 está en [docs/setup-docker.md](docs/setup-docker.md).
 
 ```bash
-task demo         # todo de una vez: .env, dataset, MySQL, importación y recuentos (repetible)
+task demo         # todo de una vez: .env, dataset, MySQL, importación, recuentos y consultas
 
 # o paso a paso:
 task setup        # crea .env (sin sobrescribir) y descarga el dataset verificado
@@ -16,6 +16,7 @@ task setup        # crea .env (sin sobrescribir) y descarga el dataset verificad
 task db:up        # arranca MySQL y espera a que esté healthy
 task db:import    # importa las 9 tablas (se niega si ya existen)
 task db:counts    # recuentos por tabla y pedidos por estado
+task queries:check  # comprueba las tres consultas SQL contra el origen
 task --list       # todos los comandos
 ```
 
@@ -78,6 +79,13 @@ Cada PR añade aquí una entrada con lo que aporta y cómo probarlo
   - Comandos con Task; `task demo` hace el recorrido completo. Pruebas: `task lint` y `task test`.
   - `AGENTS.md` raíz mínimo, que enlaza la especificación de T01 y `docs/agents/` (T02 puede ampliarlo).
   - Evidencias en [docs/verification/T03.md](docs/verification/T03.md).
+- **T04 (#4): tres consultas SQL con claves únicas y conciliación**
+  - [queries/](queries/README.md): `pedidos.sql`, `articulos.sql` y `pagos.sql`, solo con pedidos
+    `delivered`, una fila por clave de T01 y sin unir artículos con pagos. La ETL los lee tal cual.
+  - `task queries:show Q=pedidos` muestra una consulta. `task queries:check` bloquea si hay claves
+    repetidas, huérfanos o diferencias con el origen (conciliación exacta), e informa de los avisos
+    del origen. `task demo` lo ejecuta al final.
+  - Evidencias en [docs/verification/T04.md](docs/verification/T04.md).
 
 ## Equipo y atribución
 
@@ -85,6 +93,7 @@ Juan Carlos ([@jcxk](https://github.com/jcxk)), Carolay
 ([@carovasq](https://github.com/carovasq)) y David Lafuente
 ([@davidlafuentem](https://github.com/davidlafuentem)). Documentación de T01 preparada por
 David Lafuente con asistencia de OpenCode; revisión de los compañeros pendiente.
-Infraestructura y dataset de T03 preparados por Juan Carlos con asistencia de Claude Code.
+Infraestructura y dataset de T03 y consultas de T04 preparados por Juan Carlos con asistencia de
+Claude Code.
 Datos originales: Olist, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 Enunciado: [Factoria F5 Madrid](https://github.com/Factoria-F5-madrid/IA-project-data-automation).

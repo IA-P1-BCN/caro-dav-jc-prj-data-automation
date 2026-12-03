@@ -51,6 +51,7 @@ services:
       - ./data:/data:ro
       - ./db:/db:ro
       - ./scripts:/scripts:ro
+      - ./queries:/queries:ro
     entrypoint: ["bash", "/scripts/import-olist.sh"]
 
   # Placeholders: Dockerfiles and commands belong to T05 (etl) and T07 (dashboard).

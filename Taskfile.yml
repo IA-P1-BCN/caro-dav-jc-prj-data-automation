@@ -22,6 +22,7 @@ tasks:
       - task: db:up
       - '{{.COMPOSE}} --profile tools run --rm -e SKIP_IF_IMPORTED=1 importer'
       - task: db:counts
+      - task: queries:check
       # ETL (T05/T06) and dashboard (T07/T08) steps are added here when they land.
 
   # --- setup -------------------------------------------------------------
@@ -102,6 +103,21 @@ tasks:
     cmds:
       - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/db-counts.sh'
 
+  # --- queries (T04) -----------------------------------------------------
+  queries:show:
+    desc: "Read-only: header, first N rows and row count of one query (task queries:show Q=pedidos N=5)"
+    requires:
+      vars: [Q]
+    vars:
+      N: '{{.N | default "5"}}'
+    cmds:
+      - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/queries.sh show {{.Q}} {{.N}}'
+
+  queries:check:
+    desc: "Read-only: blocking checks and reconciliation of the 3 queries against MySQL (fails if any is not 0)"
+    cmds:
+      - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/queries.sh check'
+
   db:stop:
     desc: Stop the containers (data is kept in the volume)
     cmds:
@@ -117,7 +133,7 @@ tasks:
   lint:
     desc: Run shellcheck on all shell scripts (Docker image, nothing to install)
     cmds:
-      - docker run --rm -v "{{.ROOT_DIR}}:/mnt" -w /mnt {{.SHELLCHECK_IMAGE}} -x scripts/lib.sh scripts/fetch-dataset.sh scripts/publish-dataset.sh scripts/import-olist.sh scripts/db-counts.sh db/init/01-staging.sh
+      - docker run --rm -v "{{.ROOT_DIR}}:/mnt" -w /mnt {{.SHELLCHECK_IMAGE}} -x scripts/lib.sh scripts/fetch-dataset.sh scripts/publish-dataset.sh scripts/import-olist.sh scripts/db-counts.sh scripts/queries.sh db/init/01-staging.sh
 
   test:
     desc: Run the bats tests (Docker image, no database or network needed)
