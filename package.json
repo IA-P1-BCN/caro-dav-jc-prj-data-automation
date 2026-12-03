@@ -4,9 +4,15 @@
   "description": "Pinned OpenSpec tooling for the educational Olist project",
   "engines": { "node": ">=20.19.0" },
   "scripts": {
-    "spec:check": "openspec validate --all --strict --no-interactive"
+    "spec:check": "openspec validate --all --strict --no-interactive",
+    "tooling:test": "node --test tests/tooling/openspec-security.test.cjs"
   },
   "devDependencies": {
     "@fission-ai/openspec": "1.15.0"
+  },
+  "overrides": {
+    "@fission-ai/openspec": {
+      "cross-spawn": "7.1.2"
+    }
   }
 }

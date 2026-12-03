@@ -109,3 +109,21 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   como propias las de `7204a7a`.
 - Pendientes: revisión del consumidor, desarrollo y pruebas del protocolo en sus issues,
   registro de revisión manual T02 e integración autorizada separadamente.
+
+## 2026-12-03 · T02: reparación local de dependencia vulnerable
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. Mantenimiento autorizado
+  separado de T06 en `fix/2-openspec-security-dependencies`, base main `f87d054`. T02 #2
+  cerrada/Done; no se reabre ni modifica su tarjeta. T06 publicada en `1f7145c`, sin PR.
+- Aviso oficial confirmado: `GHSA-ghv9-86vm-4v8m`, ejecución de comandos mediante argumentos
+  batch Windows en cross-spawn vulnerable. No hay evidencia de explotación en el proyecto.
+- Se probó OpenSpec 2.3.0: valida, pero introduce tres entradas altas por skills/tar y cambia
+  requisito Node. Se descartó esa migración. Solución acotada: OpenSpec conservado y override
+  de cross-spawn 7.1.2; lock cambia solo esa distribución. Sin `audit fix --force`.
+- Resultado macOS Node 26.11.1: instalación desde lock y audit con cero avisos conocidos,
+  tres regresiones correctas, batch Windows omitido explícitamente, dos cambios OpenSpec
+  válidos. CI ampliada localmente para probar OpenSpec/argumentos y audit en Linux/Windows.
+- Procedimiento y límites en `docs/verification/T02.md#reparacion-seguridad-openspec`.
+  El usuario autoriza CP y PR con revisión de Caro (@carovasq), sin merge. Pendiente observar
+  Windows/Node 24 remoto y revisión humana; sin cambios
+  de Python/ETL/dashboard/datos. Automatización Project incompleta, sin activación.
