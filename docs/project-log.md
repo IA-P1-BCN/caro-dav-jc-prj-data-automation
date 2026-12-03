@@ -174,3 +174,20 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   Logs con posibles referencias individuales permanecen ignorados. No se publica output T06.
 - Suite de 125 tests, lint y OpenSpec correctos. Manual T05 conserva pasos, efectos, fuentes,
   resultados y límites. Cambios aún locales; sin nuevo commit/push/PR/merge de esta sesión.
+
+## 2026-12-03 · T05: defecto de permisos de fixture detectado por CI
+
+- Al revisar la dependencia de T06 se comprobó run `47207552428` de PR #18: Python
+  Linux/Windows y OpenSpec correctos; Docker falló al leer el SQL temporal del smoke,
+  antes de probar conexión. El usuario autoriza corregir T05 sin mezclarlo con T06.
+- Causa investigada: fixture temporal privada 0700 y lector UID 10001. El éxito previo de
+  Docker Desktop/macOS no equivalía a verificar permisos de un montaje en Linux nativo.
+  Se reprodujo denegación/lectura entre dos UID dentro de un tmpfs Linux.
+- Corrección limitada a SQL ficticio público, permisos explícitos sin escritura general,
+  precomprobación de lectura y regresión Linux. `.env`/SQL real/permisos ETL intactos.
+- Resultado local: 129 tests comunes y 24 en contenedor correctos; smoke con UID 10001,
+  regresión de permisos, conexión rechazada y lock correcto; lint/OpenSpec correctos.
+  Integración MySQL ficticia `0b67fd9d1cde4239aa8de5fe978505a0` correcta y retirada.
+- Diferenciar preparación/lectura de conexión permite diagnosticar el fallo sin ocultarlo.
+  Queda CP autorizado por separado y observar CI nueva completa; no se declara arreglado
+  el job remoto solo por estas pruebas. Sin cambios en la rama T06 o mutaciones del Project.

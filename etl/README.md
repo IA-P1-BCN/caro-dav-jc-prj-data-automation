@@ -63,11 +63,18 @@ contenedores/red al terminar y conserva informes bajo `.artifacts/t05-integratio
   versión y hashes; Dockerfile lo instala con `--require-hashes`. No se copia ese pin al
   perfil dev/EDA ni se instala el conector en el ordenador para ejecutar estas pruebas.
 - **Entorno de host:** `task python:setup` usa el lock dev de T02 en la `.venv` de esta carpeta.
-  Sus 125 pruebas actuales incluyen las 20 unitarias ETL; `task python:lint` incluye `etl/`.
+  Sus 129 pruebas actuales incluyen las 24 unitarias ETL; `task python:lint` incluye `etl/`.
   Las unitarias simulan el conector. Los scripts de Docker solo necesitan biblioteca estándar
   para organizar pruebas: la conexión real la hace Python dentro de la imagen ETL.
 - `task python:test` no arranca bases ni contenedores. El MySQL de integración solo se crea
   mediante el comando explícito `task --dir etl integration`.
+- El smoke comprueba primero que el usuario real no privilegiado puede leer el SQL ficticio
+  montado, y después prueba la conexión rechazada. La fixture usa directorio 0755 y archivos
+  0444, solo para SQL público `SELECT 1`; rechaza directorios con otros contenidos/secretos.
+  Incluye una regresión Linux en tmpfs que reproduce denegación entre dos UID antes del
+  arreglo y lectura correcta después, sin depender de cómo Docker Desktop comparte archivos.
+  Solo el preparador de esa fixture desechable usa root para crear otro propietario; la ETL
+  y sus comprobaciones de lectura siguen ejecutándose con el UID normal de la imagen.
 - CI preparada: unitarias compartidas en Linux/Windows y job ETL Docker en Linux para build,
   unitarias dentro de la imagen, errores aislados y MySQL ficticio. No se publica la imagen,
   no se usan secretos/datos del equipo ni se afirma CI remota ejecutada antes de publicarla.
