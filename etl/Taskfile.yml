@@ -22,3 +22,9 @@ tasks:
     desc: "Build and test against disposable synthetic MySQL; never shared Compose or Olist"
     cmds:
       - '{{.PYTHON | default "python3"}} -B tests/integration_mysql.py --project ..'
+  olist:integration:
+    desc: "Explicit real-Olist test in disposable MySQL; verified local CSVs only, never downloads data"
+    requires:
+      vars: [DATA_DIR]
+    cmds:
+      - '{{.PYTHON | default "python3"}} -B tests/olist_mysql.py --project .. --data-dir {{shellQuote .DATA_DIR}}'

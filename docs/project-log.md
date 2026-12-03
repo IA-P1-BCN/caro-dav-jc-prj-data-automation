@@ -156,3 +156,21 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   pruebas/CI. Sin originales, `.env`, credenciales, imágenes o informes locales de integración.
 - La CI remota de la cabecera y el enlace de PR se verificarán después de publicar; no se
   infiere su resultado del éxito de las 125 pruebas locales ni de otras PR del proyecto.
+
+## 2026-12-03 · T05: extracción sobre Olist real y permiso de montaje
+
+- El usuario solicita prueba real y comunica autorización de Juan Carlos para añadir el
+  montaje SQL; pide usuario de lectura y deja revisión para mañana. Se añade solo el
+  montaje autorizado en Compose, sin modificar scripts T03/T04 ni dashboard.
+- Ensayo aislado con los nueve originales verificados montados en solo lectura: importador
+  T03, controles T04, extractor y CLI T05 con usuario temporal solo SELECT. Credenciales en
+  `.env` por ejecución, ignorado/protegido; no se prepara un usuario permanente o `.env` raíz.
+- Run final `477a8b3962b54464a9d7053b347aad69`: correcto también para el servicio ETL de
+  Compose aislado. 96.478 pedidos / 110.197 artículos / 100.756 pagos; importes exactos contra
+  MySQL independiente y evidencia T01. 14 bloqueos y ocho diferencias T04 a cero.
+- Preparación corrigió un uso incorrecto de `Path.open`; otro intento falló por opción
+  Compose no soportada y se repitió con éxito. No se atribuyen a datos o extracción.
+- Recursos temporales eliminados, originales sin cambios y contenedores previos conservados.
+  Logs con posibles referencias individuales permanecen ignorados. No se publica output T06.
+- Suite de 125 tests, lint y OpenSpec correctos. Manual T05 conserva pasos, efectos, fuentes,
+  resultados y límites. Cambios aún locales; sin nuevo commit/push/PR/merge de esta sesión.

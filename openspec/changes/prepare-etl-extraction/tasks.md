@@ -11,5 +11,9 @@
 - [x] Incluir unitarias ETL y lint en tooling T02; preparar job Docker/MySQL ficticio en CI.
 - [x] Repetir integración con SQL T04 exacto y MySQL ficticio sobre la base actual; verificar limpieza.
 - [ ] Publicar con autorización y observar CI real de T05 en Linux/Windows y Docker Linux.
-- [ ] Acordar con Juan Carlos montaje de queries en Compose y conector/contratos compartidos.
+- [x] Autorización de montaje SQL comunicada por el usuario: añadido en solo lectura a ETL.
+- [x] Verificar extracción de Olist real en MySQL aislado, cuenta SELECT, `.env` de prueba
+  ignorado y servicio ETL de Compose aislado; fuente y hashes conservados, sin publicar CSV.
+- [ ] Revisar con Juan Carlos configuración permanente del entorno local y entrega final;
+  la cuenta temporal desaparece al retirar el servidor y no sustituye esa configuración.
 - [ ] Revisar con compañero, publicación y merge solo con autorización específica.

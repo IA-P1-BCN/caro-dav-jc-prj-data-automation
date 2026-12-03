@@ -72,12 +72,17 @@ contenedores/red al terminar y conserva informes bajo `.artifacts/t05-integratio
   unitarias dentro de la imagen, errores aislados y MySQL ficticio. No se publica la imagen,
   no se usan secretos/datos del equipo ni se afirma CI remota ejecutada antes de publicarla.
 
-## Integración pendiente, no ejecutar todavía sobre MySQL compartido
-El servicio `etl` existente ya usa `build: ./etl`, pero no monta `queries/`: antes de considerar
-T05 entregada hay que acordar con Juan Carlos su montaje de solo lectura en `/app/queries` y
-verificar con los archivos exactos de T04. No se ha modificado Compose unilateralmente.
-Hasta entonces, con configuración válida la ejecución normal informa de que no puede leer
-las consultas y pide comprobar ruta/montaje. T04 ya está integrado; el SQL no falta en Git.
+## Integración local y cuenta de lectura
+El usuario comunica la autorización de Juan Carlos para añadir el montaje SQL. El servicio
+`etl` ya monta `./queries:/app/queries:ro`; no se cambian las consultas ni la importación.
+Se ha probado ese servicio en un proyecto Compose temporal con Olist real y cuenta SELECT.
+No se ha arrancado el proyecto compartido ni se ha preparado un servidor permanente.
+
+El `.env` raíz de Compose sigue siendo configuración local del equipo: no se crea ni se
+sobrescribe desde las pruebas. **No asumir que el usuario de importación es de solo lectura.**
+La prueba Olist crea `etl_read` con solo SELECT en su propio servidor y guarda credenciales
+temporales en `.artifacts/t05-olist/<id>/.env`, ignorado y protegido. Tras retirar ese servidor,
+esas credenciales no configuran una cuenta permanente para una ejecución posterior.
 
 T02 ya está integrado desde main y mantiene entorno común, CI y bitácora. Esta rama extiende
 sus controles con los de T05; no los sustituye ni duplica. La configuración de CI aún no está
@@ -103,3 +108,32 @@ vacía. Las únicas escrituras son en la base ficticia creada por el script. Se 
 contenedor y red al terminar; imagen, caché y logs redactados quedan locales. No usa Olist,
 `.env` del equipo, bases compartidas, conexiones externas de base de datos o publicación CSV.
 No sustituye la repetición sobre la base actualizada de `main` ni prueba el servicio Compose definitivo.
+
+## Prueba explícita sobre Olist real
+
+Además de la integración ficticia, `tests/olist_mysql.py` verifica los nueve CSV originales
+con el verificador de T02, los monta en solo lectura y reutiliza el importador T03 en un
+MySQL nuevo con volumen y red exclusivos, sin puertos publicados. No descarga datos ni
+usa una base existente. `tests/probe_olist.py` ejecuta la extracción con la cuenta SELECT
+y compara claves, tipos, recuentos e importes con agregados independientes del origen y
+con la evidencia T01. Es una comprobación de T05, no publicación/validación productiva T06.
+
+Desde la raíz, con la `.venv` dev local y los originales ya verificados:
+
+```bash
+task --dir etl olist:integration PYTHON=../.venv/bin/python DATA_DIR="/ruta/absoluta/a/los/nueve/csv"
+```
+
+En Windows usar `PYTHON=../.venv/Scripts/python.exe`. Esta vía requiere las dependencias dev
+de T02 en el host para reutilizar su verificador; el conector MySQL sigue dentro de Docker.
+La comprobación real no se incluye en CI: no se envían originales ni credenciales al runner.
+
+El script crea un `.env` de prueba, un volumen, red y contenedores temporales; importa todos
+los originales y crea la cuenta de lectura solo allí. Prueba también el servicio ETL del
+Compose del repo con un override temporal de red, imagen, salida y credenciales, `--no-deps`
+y nombre exclusivo. No arranca MySQL del Compose compartido. El override requiere Compose
+con soporte `!override` (2.24.4 o posterior); se verificó con Compose 5.3.0.
+
+Al terminar elimina solo sus contenedores, volumen importado y red. Conserva imágenes,
+caché, informes y `.env` local ignorado. Los logs T04 pueden incluir referencias individuales
+de pedidos: **no publicarlos**. La CLI de T05 no guarda CSV ni cambia `actual.json`.
