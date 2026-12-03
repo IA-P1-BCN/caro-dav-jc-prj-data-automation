@@ -14,7 +14,7 @@ fichero. Lee solo lo que necesites. Base compartida de T02 (#2).
 |---|---|
 | crear una rama, un commit o una PR, o tocar ficheros de otra persona | [docs/agents/workflow.md](docs/agents/workflow.md) |
 | tocar Docker, MySQL, el dataset, la importación o `scripts/` | [docs/agents/data-and-infra.md](docs/agents/data-and-infra.md) |
-| escribir consultas, la ETL o el dashboard | la especificación de arriba y [docs/data-provenance.md](docs/data-provenance.md) |
+| escribir consultas, la ETL o el dashboard | la especificación de arriba, [queries/README.md](queries/README.md) y [docs/data-provenance.md](docs/data-provenance.md) |
 | verificar o dejar evidencias | `docs/verification/<tarea>.md` |
 | instalar Python, ejecutar notebooks, pruebas o CI | [docs/development.md](docs/development.md) |
 | automatizar tarjetas del Project | [docs/project-automation.md](docs/project-automation.md) |
@@ -24,7 +24,9 @@ fichero. Lee solo lo que necesites. Base compartida de T02 (#2).
 - Nada de secretos en Git: `.env` no se sube, y `.env.example` lleva solo valores ficticios.
 - Los CSV originales no van en Git: `task data:fetch` los descarga de la release verificada.
 - Grano: no unas artículos con pagos (ni con reseñas) sin agregar antes.
-- Toda PR añade su entrada en `README.md` (*Cambios por PR*).
+- Toda PR explica en su descripción qué aporta y cómo probarlo. El `README.md` es mínimo: solo
+  cambia si cambia el recorrido o el inicio rápido.
+- Una PR que completa su issue lleva `Closes #N` en la descripción. `Refs #N` no la cierra.
 - No publiques nada (releases, comentarios, merges) sin autorización de la persona responsable.
 - Python común: 3.12; `.venv` exclusivo por worktree. No paquetes globales, kernels registrados
   globalmente ni entornos mutables compartidos. Las versiones proceden de `requirements/*.in`

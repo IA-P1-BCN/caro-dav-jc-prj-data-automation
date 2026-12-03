@@ -56,3 +56,25 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
 - Resultado local: 105 tests, lint y OpenSpec correctos; la regresión de canal retrasado falla
   antes del arreglo y pasa después. La nueva copia manual conserva 3, explicación y PNG;
   detalle y limitación de revisión visual en `docs/verification/T02.md`.
+
+## 2026-12-03 · T02/T11: coordinación tras integrar T04
+
+- Solicitud: conservar README mínimo y actualizar ambas ramas con main tras PR #15.
+  Base remota observada: `827f9d486d55d807dd80cc938888fc385d33cafa`.
+- Se incorpora main por separado, sin mezclar commits entre T02 y T11. En ambas ramas
+  el único conflicto de contenido era README: T04 quitó las secciones donde T02/T11
+  añadían entradas. Se conserva diagrama/inicio rápido, enlaces útiles y atribución,
+  sin restaurar «Cambios por PR». AGENTS/workflow heredan el acuerdo de describir cada PR.
+- Se aclara en el workflow T02 que cerrar una issue no demuestra por sí solo el cambio
+  de su tarjeta a Done; depende de automatización verificada. No se modifica el Project.
+- T02: 105 tests correctos, siete escenarios T01 y tres controles adicionales correctos;
+  lint correcto, dos cambios OpenSpec válidos y Task reconoce comandos SQL/Python juntos.
+- T11: 24 pruebas y Ruff correctos; ejecución `20261203T135453Z-740541bc` sobre originales
+  verificados y ejecutor actualizado T02. Técnica/numérica correctas y mismos agregados
+  que la ejecución guardada anterior; cinco PNG, sin IDs individuales/rutas personales
+  en salidas textuales. Evidencias y procedimiento en `docs/verification/T11.md` de T11.
+  Registro coordinado de este hito, no reconstrucción de toda la historia de T11.
+- No se arrancó Docker, no se comprobó SQL contra MySQL ni se promocionó el notebook.
+  Revisión humana y combinación final de T02/T11 integradas siguen pendientes.
+- Ambas incorporaciones quedan localmente preparadas sin commit/push; publicar las
+  correcciones y finalizar los commits requiere autorización. No hay merge remoto.
