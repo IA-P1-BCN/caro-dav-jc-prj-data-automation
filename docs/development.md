@@ -16,8 +16,84 @@ Carlos y dashboard de Carolay sin modificar sus dependencias, Dockerfile o códi
   manualmente ni afirmar equivalencia de entornos solo por compartir dependencias directas.
 - Datos/indicadores: especificación T01 enlazada en AGENTS.md. Hashes de entrada: `data/SHA256SUMS`.
 - Servicios ratificados: `mysql`, `etl`, `dashboard`; herramientas `fetch`/`importer`. Se conservan
-  `data/raw/` y `output/`; el protocolo físico de generaciones lo acuerdan T06/T07/T08. T02 no
+  `data/raw/` y `output/`; el acuerdo físico de generaciones figura en la sección siguiente. T02 no
   implementa ETL ni cambia Compose. El nombre del notebook de T11 es `analysis/olist_eda.ipynb`.
+
+<a id="publicacion-csv"></a>
+
+## Acuerdo de publicación y lectura de CSV · T06–T07/T08
+
+**Diseño autorizado por el usuario el 2026-12-03; todavía no implementado ni probado.**
+Esta sección es la fuente del acuerdo físico de rutas y selección. Las columnas, reglas de
+validación y exigencias de trazabilidad siguen únicamente en la especificación T01. La
+aceptación del usuario no se presenta como aprobación ya emitida por Caro o Juan Carlos;
+el dashboard debe revisar este acuerdo antes de integrarlo.
+
+Una **generación** es el conjunto de tres CSV preparado y validado en una misma ejecución.
+El fichero `actual.json` es un selector de carpeta, no una prueba de validación ni un dato
+de negocio. No se guarda en MySQL ni en una variable de entorno.
+
+```text
+output/
+├── actual.json
+└── generaciones/
+    ├── ejecucion-001/
+    │   ├── pedidos.csv
+    │   ├── articulos.csv
+    │   └── pagos.csv
+    └── ejecucion-002/
+        ├── pedidos.csv
+        ├── articulos.csv
+        └── pagos.csv
+```
+
+Ejemplo **ilustrativo**, no un fichero generado por T02: `output/actual.json` contiene
+`{"generacion": "ejecucion-002"}`. La clave `generacion` identifica un único nombre de
+carpeta dentro de `output/generaciones/`; no es una ruta libre. El identificador usa
+minúsculas ASCII, números, guion o guion bajo, empieza por letra o número y es único
+por ejecución. No admite barras, puntos, rutas absolutas ni enlaces fuera de esa carpeta.
+
+### Responsabilidades y secuencia acordadas
+
+1. **T06 (David)** prepara los tres archivos en una carpeta nueva de trabajo, sin tocar
+   generaciones publicadas. Una generación publicada no se vuelve a modificar.
+2. T06 valida los tres CSV según T01 y registra su trazabilidad para esa misma ejecución.
+   Solo después deja disponible la carpeta completa `output/generaciones/<id>/`.
+   El formato de esos metadatos se concretará con el lector en T06/T07/T08; no se inventa
+   otro esquema de indicadores o datos desde T02.
+3. T06 prepara un JSON temporal **junto a `actual.json`, en el mismo sistema de archivos**,
+   lo cierra y sustituye `actual.json` mediante una operación de reemplazo. No escribe
+   progresivamente sobre el selector en uso. Si la preparación/validación/reemplazo falla,
+   no activa el conjunto nuevo ni altera el selector anterior.
+4. **T07/T08 (Caro)** lee `actual.json` una sola vez por carga completa del dashboard,
+   comprueba el identificador y lee los tres CSV de esa misma carpeta. Si el selector
+   cambia durante la lectura, termina usando el conjunto que eligió al principio.
+   La caché, si existe, debe distinguir el identificador de generación.
+5. Si todavía no hay selector, muestra «No hay datos válidos disponibles». Si el selector
+   es ilegible o señala una carpeta incompleta/inválida, informa del error sin mezclar
+   archivos ni buscar silenciosamente CSV sueltos en `output/`. Puede conservar una
+   generación anterior ya cargada y válida, identificándola como anterior.
+6. T06 debe impedir dos publicadores simultáneos mediante exclusión mutua sobre el
+   almacenamiento compartido, desde la preparación hasta la activación. La elección del
+   mecanismo y su recuperación tras interrupción se implementan y prueban en T06; no se
+   considera resuelto por usar identificadores distintos o por sustituir el selector.
+7. No se eliminan automáticamente generaciones anteriores: un lector puede seguir usando
+   una de ellas. Limpieza y recuperación operativa requieren un procedimiento acordado;
+   no forman parte de esta actualización documental.
+
+En Compose, `./output` del equipo se monta en `/app/output`: ETL con escritura y dashboard
+con lectura solamente. Esa configuración ya existe; T02 no la cambia. Los CSV sueltos
+que pueda utilizar hoy el dashboard no se consideran una implementación de este protocolo.
+Durante la adaptación no se activa un escritor nuevo contra un lector antiguo.
+
+### Qué queda por implementar y comprobar
+
+T06 implementa preparación, validación, trazabilidad, exclusión y activación; T07/T08 adapta
+el lector y los mensajes. No se tocan esas implementaciones desde T02. Las pruebas deben
+demostrar lectura de una sola generación, fallo sin perder la anterior, primer arranque,
+selector inválido, dos publicadores y lectura durante actualización en Mac/Windows con
+el almacenamiento Docker utilizado. El reemplazo previsto no es una garantía ya verificada
+de atomicidad o durabilidad frente a pérdida eléctrica.
 
 ## Instalación local
 

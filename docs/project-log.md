@@ -78,3 +78,34 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   Revisión humana y combinación final de T02/T11 integradas siguen pendientes.
 - Ambas incorporaciones quedan localmente preparadas sin commit/push; publicar las
   correcciones y finalizar los commits requiere autorización. No hay merge remoto.
+
+## 2026-12-03 · T02: actualización del estado documental
+
+- Actualización posterior al hito anterior: las incorporaciones autorizadas se publicaron como
+  T02 `7204a7a` y T11 `5c438f3`, sin merge remoto a main. Los pendientes de commit/push de
+  aquella entrada describen su momento de redacción, no el estado actual de esas incorporaciones.
+- PR #16 sin conflictos con main `827f9d4`. CI run `47121303820` correcta en Linux, Windows
+  y OpenSpec sobre `7204a7a`. Juan Carlos aprobó esa misma revisión el 2026-12-03;
+  no se infieren pruebas manuales concretas de su comentario breve.
+- Revisión local repetida: 105 tests, ejemplos T01, Ruff y dos cambios OpenSpec correctos.
+- Se actualizan manual, tareas y auditoría; la descripción de la PR se pone al día con la
+  cabecera publicada, distinguiendo esta nueva documentación local aún sin publicar.
+- Project #68 ya tiene `In Review` y la issue #2 está en él. No se conoce el mecanismo de
+  esa transición; readiness incompleto y ninguna activación realizada desde esta sesión.
+- Continúan pendientes el acuerdo físico de generaciones o aplazamiento aceptado, pruebas
+  manuales registradas y merge autorizado con verificación de main. No se da por cerrada T02.
+
+## 2026-12-03 · T02: acuerdo físico autorizado y publicación documental
+
+- El usuario aprueba la propuesta de selector en fichero y autoriza generar documentación,
+  commit y push a PR #16. No se autoriza merge ni se implementan entregables T06/T07/T08.
+- Fuente única: sección de publicación/lectura en `docs/development.md`. Selector JSON bajo
+  `output/`, generaciones inmutables y lectura de un único conjunto; fallos no deben activar
+  un conjunto parcial. Se explicitan exclusión de escritores y pruebas operativas pendientes.
+- Se incorpora la actualización documental anterior de estado, CI, aprobación y Project.
+  El acuerdo del usuario no se atribuye a los compañeros ni a una implementación funcional.
+- Comprobación documental realizada: dos cambios OpenSpec válidos en modo estricto y diff
+  sin errores. CI/revisión de la nueva cabecera se comunicarán tras observarlas, sin reutilizar
+  como propias las de `7204a7a`.
+- Pendientes: revisión del consumidor, desarrollo y pruebas del protocolo en sus issues,
+  registro de revisión manual T02 e integración autorizada separadamente.

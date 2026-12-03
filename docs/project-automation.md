@@ -1,9 +1,25 @@
 # Automatización de tarjetas · Auditoría T02
 
 David Lafuente (@davidlafuentem), con asistencia de OpenCode. Auditoría de solo lectura realizada
-el 2026-12-02; no configura credenciales, reglas ni estados. Verificar de nuevo antes de activar.
+el 2026-12-02 y actualizada el 2026-12-03; no configura credenciales, reglas ni estados.
+Verificar de nuevo antes de activar.
 
-## Estado observado
+## Estado actual comprobado · 2026-12-03
+
+- Project de organización #68: Status tiene `Todo`, `In Progress`, `Done` e **`In Review`**.
+  La issue #2 está abierta y su tarjeta está en `In Review`. No se cambió desde esta sesión;
+  no se ha determinado qué persona o regla produjo esa transición.
+- PR #16: cabecera `7204a7a2f2e2925ccc3528876687e163f1e74445`, sin conflictos con main
+  `827f9d486d55d807dd80cc938888fc385d33cafa`. CI Linux/Windows/OpenSpec correcta y aprobación
+  publicada de Juan Carlos (@jcxk) para esa cabecera. Esto no es un merge ni activa tarjetas.
+- La consulta de `.github/workflows` en main devuelve 404. La CI existe y se ejecuta en la PR;
+  no se debe confundir con un workflow del Project instalado en main.
+- `gh secret list --json name` devuelve una lista vacía de secretos de repositorio visibles.
+  No demuestra ausencia de credenciales de organización u otros mecanismos no inspeccionados.
+- El readiness sigue incompleto: no se pudo leer `.github/personal-github.json` en main.
+  No se han verificado las transiciones automáticas de inicio, revisión, cambios y finalización.
+
+## Observación histórica · 2026-12-02
 
 - Repositorio `IA-P1-BCN/caro-dav-jc-prj-data-automation`, organización, integración/default `main`.
 - Project de organización **#68**, tarjetas de issues comprobadas separadamente de asignación.
@@ -20,12 +36,13 @@ el 2026-12-02; no configura credenciales, reglas ni estados. Verificar de nuevo 
 
 ## Propuesta de activación, pendiente de autorización
 
-1. Añadir una opción `In Review` al campo Status del Project #68; conservar los IDs/opciones
-   existentes. Afecta al tablero compartido; no hacerlo desde una prueba de código.
+1. Reutilizar la opción **ya existente** `In Review` del Project #68 y verificar sus IDs/opciones
+   antes de configurar. No volver a crearla ni cambiar el tablero desde una prueba de código.
 2. Preparar con el kit existente una única automatización para integración **main** y nombres
    exactos `In Progress` / `In Review` / `Done`; inspeccionar que no haya consumidores competidores.
 3. Configurar una credencial de mínimos privilegios para ese Project/repositorio, mediante UI
-   segura o stdin; nunca en chat, argumentos, código o logs. No extraer secretos existentes.
+   segura o stdin, solo si tras revisar los accesos disponibles hace falta; nunca en chat,
+   argumentos, código o logs. No extraer secretos existentes.
 4. Publicar los archivos mediante PR revisada; el listener privilegiado ejecutará solo código
    confiable de la rama default, nunca el código de una PR con el token del Project.
 5. Tras autorización adicional, activar y probar inicio, PR lista, solicitud de cambios y merge
