@@ -1,0 +1,5 @@
+# Private environment and generated runs; the reviewed notebook remains versioned.
+.venv/
+results/
+__pycache__/
+.ipynb_checkpoints/
