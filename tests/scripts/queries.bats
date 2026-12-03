@@ -72,6 +72,9 @@ EOF
   run bash "$ROOT/scripts/queries.sh" show clientes
   [ "$status" -ne 0 ]
   [[ "$output" == *"unknown query"* ]]
+  run bash "$ROOT/scripts/queries.sh" show checks/blocking  # a file that exists is not enough
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unknown query"* ]]
   run bash "$ROOT/scripts/queries.sh" show pedidos "5; DROP TABLE orders"
   [ "$status" -ne 0 ]
   [[ "$output" == *"rows must be a number"* ]]

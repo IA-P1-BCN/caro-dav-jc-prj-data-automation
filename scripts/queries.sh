@@ -22,7 +22,11 @@ sql() { mysql -h "${DB_HOST:-mysql}" -u "$MYSQL_USER" "$DB" "$@"; }
 # Query text without its final ';', ready to be used as a CTE body or subquery.
 query_body() {
   local file=$QUERIES_DIR/$1.sql
-  [ -f "$file" ] || die "unknown query: $1 (expected one of: ${QUERY_NAMES[*]})"
+  case " ${QUERY_NAMES[*]} " in
+    *" $1 "*) ;;
+    *) die "unknown query: $1 (expected one of: ${QUERY_NAMES[*]})" ;;
+  esac
+  [ -f "$file" ] || die "query file not found: $file"
   sed -e 's/;[[:space:]]*$//' "$file"
 }
 

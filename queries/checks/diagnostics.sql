@@ -25,6 +25,9 @@ UNION ALL SELECT 'artículos sin categoría', COUNT(*) FROM articulos
   WHERE product_category_name IS NULL
 UNION ALL SELECT 'artículos con categoría sin traducción', COUNT(*) FROM articulos
   WHERE product_category_name IS NOT NULL AND product_category_name_english IS NULL
+UNION ALL SELECT 'traducciones cuya categoría no usa ningún producto (T01: investigar)', COUNT(*)
+  FROM categoria_traduccion AS t
+  WHERE NOT EXISTS (SELECT 1 FROM products AS p WHERE p.product_category_name = t.product_category_name)
 UNION ALL SELECT 'pagos con 0 cuotas', COUNT(*) FROM pagos WHERE payment_installments = 0
 UNION ALL SELECT 'pagos con importe 0.00', COUNT(*) FROM pagos WHERE payment_value = 0
 UNION ALL SELECT 'pagos con payment_type no reconocido (not_defined o nuevo)', COUNT(*) FROM pagos

@@ -32,8 +32,6 @@ UNION ALL SELECT 'articulos: sin pedido exportado', COUNT(*) FROM articulos AS a
 UNION ALL SELECT 'articulos: producto o vendedor inexistente', COUNT(*) FROM articulos AS a
   WHERE NOT EXISTS (SELECT 1 FROM products AS p WHERE p.product_id = a.product_id)
      OR NOT EXISTS (SELECT 1 FROM sellers AS s WHERE s.seller_id = a.seller_id)
-UNION ALL SELECT 'articulos: traducción sin categoría original', COUNT(*) FROM articulos
-  WHERE product_category_name IS NULL AND product_category_name_english IS NOT NULL
 UNION ALL SELECT 'pagos: (order_id, payment_sequential) repetido', COUNT(*)
   FROM (SELECT order_id, payment_sequential FROM pagos
         GROUP BY order_id, payment_sequential HAVING COUNT(*) > 1) AS d

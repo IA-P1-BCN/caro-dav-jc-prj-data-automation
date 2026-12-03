@@ -107,11 +107,14 @@ tasks:
   queries:show:
     desc: "Read-only: header, first N rows and row count of one query (task queries:show Q=pedidos N=5)"
     requires:
-      vars: [Q]
+      vars:
+        - name: Q
+          enum: [pedidos, articulos, pagos]
     vars:
       N: '{{.N | default "5"}}'
     cmds:
-      - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/queries.sh show {{.Q}} {{.N}}'
+      # shellQuote: Q and N reach the host shell, so they are passed as literal words.
+      - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/queries.sh show {{shellQuote .Q}} {{shellQuote .N}}'
 
   queries:check:
     desc: "Read-only: blocking checks and reconciliation of the 3 queries against MySQL (fails if any is not 0)"

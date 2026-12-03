@@ -38,9 +38,11 @@ Paso a paso y solución de problemas: [docs/setup-docker.md](docs/setup-docker.m
 
 ## Más información
 - [Especificación de datos (T01)](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md)
-- [Consultas SQL](queries/README.md)
+- [Consultas SQL](queries/README.md) y [dashboard](dashboard/README.md)
 - [Origen del dataset](docs/data-provenance.md)
 - [Acuerdos del equipo](AGENTS.md) y [evidencias de verificación](docs/verification/)
 
+Equipo: Juan Carlos ([@jcxk](https://github.com/jcxk)), Carolay ([@carovasq](https://github.com/carovasq))
+y David Lafuente ([@davidlafuentem](https://github.com/davidlafuentem)).
 Datos: Olist, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 Enunciado: [Factoria F5](https://github.com/Factoria-F5-madrid/IA-project-data-automation).

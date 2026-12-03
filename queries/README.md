@@ -42,7 +42,7 @@ Están en [checks/](checks/) y prueban **exactamente** estas consultas: el scrip
 |---|---|---|
 | `blocking.sql` | Claves repetidas, obligatorios vacíos, estado, UF, rangos, huérfanos, pedido sin artículos y referencias rotas | Sí, si algo no es 0 |
 | `reconcile.sql` | Recuentos e importes de cada salida frente a consultas de referencia independientes sobre las tablas originales, con la misma población y `DECIMAL` exacto sin tolerancia | Sí, si hay alguna diferencia |
-| `diagnostics.sql` | Avisos del origen que T01 conserva: sin pago, fechas, categorías, cuotas 0, pago 0, tipo no reconocido, pagos ≠ productos + flete | No |
+| `diagnostics.sql` | Avisos del origen que T01 conserva: sin pago, fechas, categorías, traducciones sin uso, cuotas 0, pago 0, tipo no reconocido, pagos ≠ productos + flete | No |
 | `examples.sql` | Pedidos reales con varios artículos y varios pagos, y lo que daría la unión prohibida | No |
 
 Resultados reales: [docs/verification/T04.md](../docs/verification/T04.md).
