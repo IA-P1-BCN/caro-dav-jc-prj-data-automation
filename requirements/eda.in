@@ -1,0 +1,8 @@
+# T02 source of direct EDA dependencies. Generate eda.lock; do not edit the lock manually.
+# Reuse the existing pandas pin without installing Streamlit/Plotly in the EDA environment.
+-c ../dashboard/requirements.txt
+pandas
+matplotlib==3.9.4
+ipykernel==6.29.5
+nbclient==0.10.2
+nbformat==5.10.4

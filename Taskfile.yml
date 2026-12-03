@@ -7,6 +7,8 @@ vars:
   SHELLCHECK_IMAGE: koalaman/shellcheck:v0.11.0
   BATS_IMAGE: bats/bats:1.14.0
   MODE: copy
+  VENV_PYTHON: '{{if eq OS "windows"}}.venv/Scripts/python.exe{{else}}.venv/bin/python{{end}}'
+  HOST_PYTHON: '{{if eq OS "windows"}}py -3.12{{else}}python3.12{{end}}'
 
 tasks:
   default:
@@ -113,7 +115,43 @@ tasks:
     cmds:
       - '{{.COMPOSE}} down -v'
 
-  # --- quality -----------------------------------------------------------
+  # --- Python / EDA (T02; does not start Docker or fetch data) -------------
+  python:setup:
+    desc: "Create/update worktree-local Python 3.12 dev environment; downloads locked packages"
+    cmds:
+      - '{{.HOST_PYTHON}} -B tools/bootstrap.py --group dev'
+
+  eda:setup:
+    desc: "Create/update worktree-local Python 3.12 EDA environment; downloads locked packages"
+    cmds:
+      - '{{.HOST_PYTHON}} -B tools/bootstrap.py --group eda'
+
+  eda:run:
+    desc: "Verify local CSV hashes and execute T11 in a fresh kernel; write ignored copy, never source"
+    cmds:
+      - '{{.VENV_PYTHON}} -B tools/eda_runner.py {{.CLI_ARGS}}'
+
+  python:test:
+    desc: "Python tests: synthetic notebooks + T01 + dashboard fixtures; no real Olist or database"
+    cmds:
+      - '{{.VENV_PYTHON}} -B tools/python_checks.py test'
+
+  python:lint:
+    desc: "Ruff checks for shared tooling and its tests; does not rewrite component code"
+    cmds:
+      - '{{.VENV_PYTHON}} -B tools/python_checks.py lint'
+
+  python:manual:
+    desc: "Create fresh synthetic success/error notebook artifacts for visual review; no Olist or database"
+    cmds:
+      - '{{.VENV_PYTHON}} -B tools/python_checks.py manual'
+
+  spec:check:
+    desc: "Validate OpenSpec with the locally installed pinned CLI (npm ci beforehand)"
+    cmds:
+      - npm run spec:check
+
+  # --- quality: existing infrastructure commands, preserved --------------
   lint:
     desc: Run shellcheck on all shell scripts (Docker image, nothing to install)
     cmds:

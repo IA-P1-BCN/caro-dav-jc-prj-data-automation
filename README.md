@@ -51,6 +51,10 @@ No implementa ni verifica todavía la ETL, MySQL o Streamlit. No ejecutar comand
 que no existan en esta rama. OpenSpec y la estructura común de herramientas pertenecen a T02.
 
 ## Documentación
+- [docs/development.md](docs/development.md): entorno Python 3.12, dependencias, notebooks y CI.
+- [docs/project-log.md](docs/project-log.md): bitácora común de trabajo, decisiones y resultados.
+- [docs/verification/T02.md](docs/verification/T02.md): manual de comprobación de la base compartida.
+- [docs/project-automation.md](docs/project-automation.md): auditoría y propuesta de tarjetas, no activación.
 - [docs/setup-docker.md](docs/setup-docker.md): instalación, parar vs. destruir y reimportación.
 - [docs/data-provenance.md](docs/data-provenance.md): origen, licencia, hashes, recuentos reales y
   particularidades.
@@ -68,6 +72,13 @@ Los CSV no están en Git. Se descargan de la release `data-v1` de este repo y se
 Cada PR añade aquí una entrada con lo que aporta y cómo probarlo
 (véase [docs/agents/workflow.md](docs/agents/workflow.md)).
 
+- **T02 (#2): base compartida.** Python 3.12 con `.venv` por worktree, locks EDA/dev,
+  runner de notebooks con PNG/hashes/trazabilidad, comandos `task eda:setup`, `task eda:run`,
+  `task python:setup`, `task python:test`, `task python:lint`, `task python:manual` y OpenSpec fijado. El runner no crea
+  el análisis de T11 ni promueve resultados al fuente. CI preparada sin datos reales/secretos;
+  resultados GitHub a observar en la PR; automatización del Project pendiente de autorización/verificación.
+  Pruebas y efectos de cada paso: [manual T02](docs/verification/T02.md).
+
 - **T01 (#1): Contrato inicial de datos.** Especificación OpenSpec de los tres CSV, los cinco
   indicadores, los gráficos y los filtros, con ejemplos comprobables. Detalle en la sección T01.
 - **T03 (#3): Docker Compose + importación Olist en MySQL**
@@ -84,7 +95,8 @@ Cada PR añade aquí una entrada con lo que aporta y cómo probarlo
 Juan Carlos ([@jcxk](https://github.com/jcxk)), Carolay
 ([@carovasq](https://github.com/carovasq)) y David Lafuente
 ([@davidlafuentem](https://github.com/davidlafuentem)). Documentación de T01 preparada por
-David Lafuente con asistencia de OpenCode; revisión de los compañeros pendiente.
+David Lafuente con asistencia de OpenCode. Base compartida T02 preparada por David Lafuente
+con asistencia de OpenCode; revisión de T02 pendiente. La revisión de cada entrega consta en su PR.
 Infraestructura y dataset de T03 preparados por Juan Carlos con asistencia de Claude Code.
 Datos originales: Olist, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 Enunciado: [Factoria F5 Madrid](https://github.com/Factoria-F5-madrid/IA-project-data-automation).

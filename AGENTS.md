@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Guía para agentes y personas que trabajen en este repo. Es corta a propósito: cada tema tiene su
-fichero. Lee solo lo que necesites. Este fichero pertenece a T02 (#2), que puede ampliarlo.
+fichero. Lee solo lo que necesites. Base compartida de T02 (#2).
 
 ## Fuente autorizada
 - **Datos e indicadores:** [especificación OpenSpec](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md)
@@ -16,6 +16,8 @@ fichero. Lee solo lo que necesites. Este fichero pertenece a T02 (#2), que puede
 | tocar Docker, MySQL, el dataset, la importación o `scripts/` | [docs/agents/data-and-infra.md](docs/agents/data-and-infra.md) |
 | escribir consultas, la ETL o el dashboard | la especificación de arriba y [docs/data-provenance.md](docs/data-provenance.md) |
 | verificar o dejar evidencias | `docs/verification/<tarea>.md` |
+| instalar Python, ejecutar notebooks, pruebas o CI | [docs/development.md](docs/development.md) |
+| automatizar tarjetas del Project | [docs/project-automation.md](docs/project-automation.md) |
 
 ## Reglas que no se saltan
 - Nunca hagas push directo a `main`. Cada PR necesita la aprobación de otra persona.
@@ -24,7 +26,23 @@ fichero. Lee solo lo que necesites. Este fichero pertenece a T02 (#2), que puede
 - Grano: no unas artículos con pagos (ni con reseñas) sin agregar antes.
 - Toda PR añade su entrada en `README.md` (*Cambios por PR*).
 - No publiques nada (releases, comentarios, merges) sin autorización de la persona responsable.
+- Python común: 3.12; `.venv` exclusivo por worktree. No paquetes globales, kernels registrados
+  globalmente ni entornos mutables compartidos. Las versiones proceden de `requirements/*.in`
+  y sus locks derivados; el pin existente de pandas se reutiliza sin cambiar el dashboard.
+- T11 controla `analysis/` y `docs/verification/T11.md`; T02 controla herramientas comunes,
+  dependencias, CI y esta guía. Coordinar README y bitácora; no modificar el notebook desde T02.
+- Bitácora autorizada: [docs/project-log.md](docs/project-log.md). Una entrada por hito con
+  resultados reales, limitaciones y decisiones; no registrar secretos o conversaciones excluidas.
+- Un notebook técnicamente ejecutado no demuestra que sus cifras sean correctas. Revisar
+  conciliaciones y salidas agregadas antes de incorporarlas al notebook versionado.
 
 ## Comandos
-`task --list` muestra todos. `task demo` hace el recorrido completo, y `task lint` y `task test`
-lanzan las comprobaciones.
+`task --list` muestra todos. `task demo` cubre infraestructura/importación, no el EDA.
+`task lint` / `task test`: infraestructura existente. `task python:lint` / `task python:test`:
+tooling, T01 y fixtures del dashboard. `task eda:setup` prepara EDA (descarga paquetes);
+`task eda:run` verifica datos locales y escribe solo una copia ignorada. `task spec:check`
+valida OpenSpec tras `npm ci --ignore-scripts`. CI y automatización no se declaran activas hasta
+observar su ejecución real; un AGENTS.md no impone protecciones de GitHub por sí mismo.
+
+Actualización T02: David Lafuente (@davidlafuentem), con asistencia de OpenCode. Conserva la guía
+original de Juan Carlos y las fuentes del equipo.
