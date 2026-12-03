@@ -1,6 +1,6 @@
 # Flujo de trabajo
 
-Acordado en las issues #1–#10. Lo que esté marcado *(pendiente)* no está decidido.
+Acordado en las issues #1–#10 y ampliación T11 (#14). Lo marcado *(pendiente)* no está verificado.
 
 - `main` es la rama de integración y entrega. **Nunca se hace push directo.**
 - Cada issue tiene una rama corta, en inglés y en minúsculas: `type/<issue>-<descripcion>`, por
@@ -10,7 +10,8 @@ Acordado en las issues #1–#10. Lo que esté marcado *(pendiente)* no está dec
 - Hacer commit, push, PR, merge, crear releases o comentar en GitHub requiere autorización explícita
   de la persona responsable.
 - **Cerrar la issue con la PR:** si la PR completa la issue, su descripción lleva `Closes #N`. Al
-  hacer merge, GitHub cierra la issue y el Project la pasa a *Done*. `Refs #N` (o «Avanza #N»)
+  hacer merge en la rama predeterminada, GitHub cierra la issue. El paso del Project a *Done*
+  depende de su automatización configurada y verificada; no se presupone. `Refs #N` (o «Avanza #N»)
   enlaza pero **no cierra**: úsalo solo en entregas parciales y cierra la issue a mano cuando
   termine.
 - Propietarios:
@@ -23,4 +24,15 @@ Acordado en las issues #1–#10. Lo que esté marcado *(pendiente)* no está dec
   mínimo y solo se toca si cambia el recorrido o el inicio rápido. Si cambia un acuerdo, se
   actualiza también el fichero de `docs/agents/` que corresponda.
 - Las evidencias de verificación van en `docs/verification/<tarea>.md`. Esta ubicación es
-  *(provisional hasta T02)*.
+  ratificada en T02; la bitácora común es `docs/project-log.md`.
+- T11 controla `analysis/` y `docs/verification/T11.md`. T02 controla herramientas comunes,
+  versiones, AGENTS.md y CI. Cada sesión usa su worktree y `.venv`; README y bitácora se editan
+  coordinadamente. No crear otra definición de datos/KPIs fuera de la especificación T01.
+- Pruebas nuevas del tooling común: `tests/python/`. Se conservan las pruebas existentes de
+  `dashboard/tests/`, T01 en `docs/verification/` y Bats en `tests/scripts/`, sin mover trabajo de
+  otros integrantes. `pyproject.toml` define la colección Python autorizada; comandos en
+  [development.md](../development.md).
+- Propuesta/estado de automatización de tarjetas: [project-automation.md](../project-automation.md).
+
+Actualización T02: David Lafuente (@davidlafuentem), con asistencia de OpenCode. Conserva el
+flujo y contribuciones originales de Juan Carlos; no representa aprobación técnica automática.

@@ -1,0 +1,10 @@
+schema: spec-driven
+context: |
+  Educational Olist project. Integration branch: main, issue branches and peer-reviewed PRs.
+  Read AGENTS.md and docs/agents/workflow.md before work.
+  Data/KPI contracts live only in the T01 olist-data specification; do not duplicate them.
+  Shared tooling is T02; notebook content is T11 (#14), SQL is T04, ETL is T05/T06,
+  dashboard is T07/T08. Runtime services: mysql, etl, dashboard; fetch/importer are tools.
+  Python 3.12, worktree-local venv; EDA uses pandas, Matplotlib, ipykernel, nbclient, nbformat.
+  Tests use synthetic inputs; real Olist verification is local and separately documented.
+  Obtain explicit authorization for publication, remote changes, merges and deployments.

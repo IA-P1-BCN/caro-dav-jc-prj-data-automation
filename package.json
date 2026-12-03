@@ -1,0 +1,12 @@
+{
+  "name": "olist-project-tooling",
+  "private": true,
+  "description": "Pinned OpenSpec tooling for the educational Olist project",
+  "engines": { "node": ">=20.19.0" },
+  "scripts": {
+    "spec:check": "openspec validate --all --strict --no-interactive"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "1.15.0"
+  }
+}

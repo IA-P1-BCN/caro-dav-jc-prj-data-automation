@@ -40,9 +40,15 @@ Paso a paso y solución de problemas: [docs/setup-docker.md](docs/setup-docker.m
 - [Especificación de datos (T01)](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md)
 - [Consultas SQL](queries/README.md) y [dashboard](dashboard/README.md)
 - [Origen del dataset](docs/data-provenance.md)
+- [Entorno Python y notebooks](docs/development.md) y [comprobación T02](docs/verification/T02.md)
+- [Bitácora](docs/project-log.md) y [estado de automatización](docs/project-automation.md)
 - [Acuerdos del equipo](AGENTS.md) y [evidencias de verificación](docs/verification/)
 
 Equipo: Juan Carlos ([@jcxk](https://github.com/jcxk)), Carolay ([@carovasq](https://github.com/carovasq))
 y David Lafuente ([@davidlafuentem](https://github.com/davidlafuentem)).
+
+Documentación T01 y actualización de este README: David Lafuente, con asistencia de OpenCode.
+Infraestructura y consultas: Juan Carlos, con asistencia de Claude Code. Contribuciones y revisión en cada PR.
+
 Datos: Olist, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 Enunciado: [Factoria F5](https://github.com/Factoria-F5-madrid/IA-project-data-automation).
