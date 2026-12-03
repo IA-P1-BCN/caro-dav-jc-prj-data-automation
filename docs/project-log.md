@@ -109,3 +109,27 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   como propias las de `7204a7a`.
 - Pendientes: revisión del consumidor, desarrollo y pruebas del protocolo en sus issues,
   registro de revisión manual T02 e integración autorizada separadamente.
+
+## 2026-12-03 · T06: núcleo local de validación/publicación
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode, inicia núcleo independiente
+  en `feat/6-validated-csv-publication`, base main `f87d054`. T05 #18 sigue en borrador sin
+  revisión/merge; no se copian su extracción ni commits y no se modifica el dashboard.
+- Esquemas/tipos leídos desde T01; comprobaciones exactas, evidencia de origen explícita,
+  generaciones separadas, exclusión previa al productor, manifiesto y selector final. Revisión
+  inicial detectó que comparar literalmente reglas numéricas con explicación podía omitirlas;
+  se corrigió y añadió una regresión que verifica el error concreto antes de conciliación.
+- Pruebas ficticias: primer pase común 122 correctas; suite T06 ampliada 21 correctas con
+  Python 3.12.11. Ruff específico correcto. Contenedor Linux UID 10001: primer pase 17 correcto;
+  prueba adicional con escritor rw y lector ro confirma lectura consistente y EROFS 30 al
+  intentar escribir. Volumen propio retirado. Evidencia y pasos en `docs/verification/T06.md`.
+- Propuesta implementada de bloqueo abandonado: fallar sin eliminarlo automáticamente;
+  recuperación real y metadatos necesitan revisión del equipo. No se afirma durabilidad ante
+  corte eléctrico ni compatibilidad Windows verificada. Sin salida real activada.
+- Pendientes: T05 integrada, conciliación independiente de la misma instantánea MySQL,
+  entrada/empaquetado, lector T07/T08, procesos/interrupción y almacenamiento de destino.
+  Automatización Project incompleta; sin cambios de tarjeta o configuración. Sin CP/PR de T06.
+- Pase final: 126 tests comunes correctos, 21 T06 correctos también en Linux UID 10001, lint
+  común y específico correctos. Instalación del lock npm existente comunica aviso crítico
+  OpenSpec/cross-spawn (`GHSA-ghv9-86vm-4v8m`, Windows batch); se confirma con audit y se deriva
+  a coordinación T02, sin actualización forzada ni afirmar explotación local.
