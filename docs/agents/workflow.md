@@ -19,7 +19,8 @@ Acordado en las issues #1–#10. Lo que esté marcado *(pendiente)* no está dec
   - Dashboard: Carolay (T07/T08).
   - Especificación (T01) y estructura común (T02): David, con revisión de los tres.
 - No se tocan ficheros de otra persona sin coordinarlo con ella.
-- **Cada PR** añade una entrada en `README.md` (sección *Cambios por PR*) con lo que aporta y cómo
-  probarlo. También actualiza el fichero de `docs/agents/` que corresponda si cambia un acuerdo.
+- **Cada PR** explica en su descripción qué aporta y cómo probarlo. El `README.md` se mantiene
+  mínimo y solo se toca si cambia el recorrido o el inicio rápido. Si cambia un acuerdo, se
+  actualiza también el fichero de `docs/agents/` que corresponda.
 - Las evidencias de verificación van en `docs/verification/<tarea>.md`. Esta ubicación es
   *(provisional hasta T02)*.

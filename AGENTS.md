@@ -22,7 +22,8 @@ fichero. Lee solo lo que necesites. Este fichero pertenece a T02 (#2), que puede
 - Nada de secretos en Git: `.env` no se sube, y `.env.example` lleva solo valores ficticios.
 - Los CSV originales no van en Git: `task data:fetch` los descarga de la release verificada.
 - Grano: no unas artículos con pagos (ni con reseñas) sin agregar antes.
-- Toda PR añade su entrada en `README.md` (*Cambios por PR*).
+- Toda PR explica en su descripción qué aporta y cómo probarlo. El `README.md` es mínimo: solo
+  cambia si cambia el recorrido o el inicio rápido.
 - Una PR que completa su issue lleva `Closes #N` en la descripción. `Refs #N` no la cierra.
 - No publiques nada (releases, comentarios, merges) sin autorización de la persona responsable.
 
