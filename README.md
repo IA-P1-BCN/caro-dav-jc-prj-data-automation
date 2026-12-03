@@ -39,6 +39,7 @@ Paso a paso y solución de problemas: [docs/setup-docker.md](docs/setup-docker.m
 ## Más información
 - [Especificación de datos (T01)](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md)
 - [Consultas SQL](queries/README.md) y [dashboard](dashboard/README.md)
+- [Preparación ETL (T05)](etl/README.md) y [verificación](docs/verification/T05.md)
 - [Exploración Olist (T11)](analysis/olist_eda.ipynb) y [reproducción y límites](docs/verification/T11.md)
 - [Origen del dataset](docs/data-provenance.md)
 - [Entorno Python y notebooks](docs/development.md) y [comprobación T02](docs/verification/T02.md)

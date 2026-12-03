@@ -109,3 +109,50 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   como propias las de `7204a7a`.
 - Pendientes: revisión del consumidor, desarrollo y pruebas del protocolo en sus issues,
   registro de revisión manual T02 e integración autorizada separadamente.
+
+## 2026-12-03 · T05: actualización desde las últimas PR integradas
+
+- Solicitud: continuar T05 desde main actualizado, sin perder la preparación local existente.
+- Base incorporada por avance directo: `f87d054b22adb32e12e988712d162c39793e0425`, con
+  T04/#15, T02/#16 y T11/#17 mergeadas. No se hace merge remoto ni commit/push T05.
+- Copia de seguridad local conservada; 19 archivos no versionados restaurados inicialmente
+  byte a byte. Se resuelven solapamientos de README/workflow conservando main y aportaciones
+  T05. Los textos de preparación se actualizan para no seguir tratando T02/T04 como abiertas.
+- Verificación: 18 pruebas T05 correctas con Python 3.12.11; no se arranca Docker o MySQL.
+- Pendientes: adaptar dependencias y CI comunes, acordar montaje SQL y repetir integración
+  final con servicios ficticios aislados. Procedimiento/resultados en `docs/verification/T05.md`.
+
+## 2026-12-03 · T05: cierre técnico local y coordinación final
+
+- Objetivo autorizado: completar el máximo de T05 sin editar Compose de Juan Carlos o
+  implementar publicación T06, y concretar lo necesario para terminar la entrega.
+- Dependencias: se conserva la versión/hashes del conector solo en `etl/requirements.lock`
+  dentro de Docker. Entorno dev exclusivo preparado desde T02 con pip check correcto;
+  se confirma ausencia de conector en host y pruebas sin dependencia de MySQL compartido.
+- Pruebas ETL incluidas en pytest común y lint; dos regresiones nuevas (driver ausente y
+  consulta sin tabla). Resultado: **125 pruebas correctas**, 20 ETL dentro de Docker correctas,
+  Ruff correcto y tres cambios OpenSpec válidos. Build con hashes/pip check y smoke correctos.
+- Integración local real con MySQL 8.4.13 ficticio, run
+  `d89115882d58469a8e19f09d89cce18b`: consultas exactas T04, snapshot, tipos, fallos y
+  selección vacía correctos; 3 pedidos / 4 artículos / 3 pagos. Fuentes identificadas por
+  hashes antes/después, base `f87d054` y dirty. Todos los recursos temporales retirados,
+  contenedores previos conservados; no se usa Olist o una base de otro integrante.
+- CI ampliada localmente con job Docker Linux, sin secretos/artefactos/publicación de imagen;
+  YAML/acciones por SHA comprobados. No se afirma que la CI remota T05 haya ejecutado.
+- Compose intacto y validado en lectura; se confirma montaje SQL pendiente. Manual T05 contiene
+  procedimiento reproducible y petición concreta a Juan Carlos: coordinar montaje de consultas,
+  cuenta/permisos de lectura y revisión. No son necesarias sus credenciales personales.
+- Sin commit/push/PR/merge o cambios del Project. Su preparación de automatización continúa
+  incompleta; no se confunde CI preparada con tarjeta automatizada ni issue terminada.
+
+## 2026-12-03 · T05: publicación autorizada como borrador
+
+- El usuario confirma envío de la petición a Juan Carlos y autoriza commit/push y preparar PR.
+  Se conserva la rama exclusiva T05 y destino main. No se hace merge ni se cierra la issue.
+- Decisión: PR en borrador con `Refs #5`, explícitamente incompleta hasta coordinar montaje
+  SQL/cuenta y verificar Compose. Revisión principal prevista: Juan Carlos; no se presenta
+  el borrador como listo para aprobar. Manual de reproducción en `docs/verification/T05.md`.
+- Se publica solo código, fixtures ficticias y documentación de T05, más su integración de
+  pruebas/CI. Sin originales, `.env`, credenciales, imágenes o informes locales de integración.
+- La CI remota de la cabecera y el enlace de PR se verificarán después de publicar; no se
+  infiere su resultado del éxito de las 125 pruebas locales ni de otras PR del proyecto.

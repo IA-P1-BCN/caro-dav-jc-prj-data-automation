@@ -151,12 +151,12 @@ tasks:
       - '{{.VENV_PYTHON}} -B tools/eda_runner.py {{.CLI_ARGS}}'
 
   python:test:
-    desc: "Python tests: synthetic notebooks + T01 + dashboard fixtures; no real Olist or database"
+    desc: "Python tests: synthetic notebooks + T01 + dashboard + ETL fixtures; no real Olist or database"
     cmds:
       - '{{.VENV_PYTHON}} -B tools/python_checks.py test'
 
   python:lint:
-    desc: "Ruff checks for shared tooling and its tests; does not rewrite component code"
+    desc: "Ruff checks for shared tooling, its tests and ETL; does not rewrite code"
     cmds:
       - '{{.VENV_PYTHON}} -B tools/python_checks.py lint'
 

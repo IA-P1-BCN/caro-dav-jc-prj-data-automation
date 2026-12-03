@@ -36,3 +36,14 @@ Acordado en las issues #1–#10 y ampliación T11 (#14). Lo marcado *(pendiente)
 
 Actualización T02: David Lafuente (@davidlafuentem), con asistencia de OpenCode. Conserva el
 flujo y contribuciones originales de Juan Carlos; no representa aprobación técnica automática.
+
+## Preparación T05
+`etl/` pertenece a T05; comandos aislados en `etl/Taskfile.yml` y verificación en
+`docs/verification/T05.md`. No se copia tooling de T02 ni SQL de T04. El montaje de consultas
+en Compose se coordina con Juan Carlos antes de modificarlo. Publicación de CSV pertenece a
+T06. T02 y T04 ya están en main; sus herramientas y consultas se reutilizan. Las unitarias
+ETL están en el recorrido común; CI Docker preparada aún sin publicación/verificación remota.
+La integración final de Compose requiere el acuerdo pendiente con Juan Carlos.
+
+Actualización T05: David Lafuente (@davidlafuentem), con asistencia de OpenCode; conserva los
+acuerdos y contribuciones originales del equipo.

@@ -1,0 +1,7 @@
+[
+  {"order_id": "o1", "customer_unique_id": "person1", "order_status": "delivered"},
+  {"order_id": "o2", "customer_unique_id": "person1", "order_status": "delivered"},
+  {"order_id": "o3", "customer_unique_id": "person2", "order_status": "delivered"},
+  {"order_id": "canceled1", "customer_unique_id": "person3", "order_status": "canceled"},
+  {"order_id": "processing1", "customer_unique_id": "person3", "order_status": "processing"}
+]
