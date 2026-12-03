@@ -17,4 +17,6 @@
   (`down -v`) borra los datos y solo se usa a propósito.
 - **Grano:** nunca se unen `order_items` con `order_payments` (ni con `order_reviews`) sin agregar
   antes, porque se infla el importe.
+- Las consultas de las tres salidas están en `queries/` (T04). Quien las consume las lee tal cual,
+  sin copias. Cualquier cambio pasa `task queries:check`, que debe terminar en 0.
 - Detalles: [setup-docker.md](../setup-docker.md) y [data-provenance.md](../data-provenance.md).
