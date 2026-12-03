@@ -27,6 +27,13 @@ SHALL detenerse ante errores o timeout y producir solo una copia ejecutada en sa
 - **THEN** no se presenta un notebook completo exitoso ni se sobrescriben fuente o resultados previos
 - **AND** un fallo de celda registra estado fallido sin copiar mensajes potencialmente privados
 
+### Requirement: Complete output delivery
+El runner SHALL rechazar una ejecución si caduca la recepción de salidas, aunque la celda termine.
+
+#### Scenario: Output channel does not finish
+- **WHEN** la celda termina pero caduca la espera del canal de salidas
+- **THEN** se registra ejecución fallida sin publicar una copia parcial como exitosa
+
 ### Requirement: Execution provenance
 Cada ejecución SHALL registrar revisión y estado local del código, hash de trabajo, versión/hash
 del contrato, hashes de datos y notebook, versiones del entorno y resultado. No SHALL almacenar

@@ -42,3 +42,17 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
 - Antes de publicar: 103 tests y controles de lint/OpenSpec correctos; dos ejecuciones manuales
   aisladas conservadas, éxito/error y PNG comprobados estructuralmente. La revisión visual sigue
   pendiente. Se identifica solapamiento documental con T04/#15 para preservar ambas entregas.
+
+## 2026-12-03 · T02: texto ausente detectado por el usuario
+
+- Revisión manual descubrió stdout ausente en una copia; no bastaba verificar PNG. Se conserva
+  aquella salida y se amplían las pruebas sin inventar el texto faltante ni retocar artefactos.
+- Un retraso simulado de IOPub reprodujo publicación parcial con advertencia en el runner
+  anterior. Se cambia a fallo obligatorio y espera explícita; no se afirma que la traza histórica
+  permita atribuir con certeza ese mecanismo a la primera copia.
+- Fixture explicada para personas: 3 es suma ficticia; gráfico de (1,3)/(2,4), no datos Olist.
+- Nueva regresión exige texto por celda, stdout/stderr/última celda y fallo de recepción de
+  salidas. Se repiten controles locales y CI al publicar un nuevo commit en la misma PR #16.
+- Resultado local: 105 tests, lint y OpenSpec correctos; la regresión de canal retrasado falla
+  antes del arreglo y pasa después. La nueva copia manual conserva 3, explicación y PNG;
+  detalle y limitación de revisión visual en `docs/verification/T02.md`.

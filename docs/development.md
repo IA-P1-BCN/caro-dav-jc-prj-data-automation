@@ -70,6 +70,9 @@ task eda:run
 - Usa el Python de `.venv`, kernelspec temporal y kernel nuevo; no registra kernels globales.
 - Matplotlib inline produce PNG; se limpia el estado/salidas antiguos en la copia en memoria.
 - Fallos o timeout abortan; no se aceptan etiquetas que oculten celdas o toleren errores.
+- La recepción de salidas también es obligatoria: si el canal IOPub no completa su recepción
+  en 30 segundos, falla la ejecución en vez de continuar con una advertencia y una copia parcial.
+  Se comprueban texto stdout/stderr y PNG, no solo ausencia de errores en las celdas.
 - Conserva el fuente, originales y ejecuciones anteriores. Escribe una nueva carpeta
   `.artifacts/eda/<run_id>/` ignorada por Git, con `olist_eda.executed.ipynb` y `run.json`.
 - En errores de celda hay registro `failed`, sin notebook completo exitoso ni texto arbitrario

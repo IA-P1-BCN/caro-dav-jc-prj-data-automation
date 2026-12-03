@@ -96,6 +96,7 @@ def kernel_environment(data_dir, run_dir):
                'APPDATA', 'LOCALAPPDATA', 'LANG', 'LC_ALL')
     env = {key: value for key, value in os.environ.items() if key.upper() in allowed}
     env.update(OLIST_DATA_DIR=str(data_dir), PYTHONDONTWRITEBYTECODE='1',
+               PYTHONUNBUFFERED='1',
                VIRTUAL_ENV=sys.prefix, MPLBACKEND='module://matplotlib_inline.backend_inline',
                MPLCONFIGDIR=str(run_dir / 'matplotlib'), IPYTHONDIR=str(run_dir / 'ipython'),
                JUPYTER_CONFIG_DIR=str(run_dir / 'jupyter_config'), XDG_CACHE_HOME=str(run_dir / 'cache'))
@@ -149,13 +150,14 @@ def run_notebook(root, notebook, data_dir, output_dir, timeout=120):
             spec = kernels / 't02-eda'
             spec.mkdir()
             (spec / 'kernel.json').write_text(json.dumps({
-                'argv': [sys.executable, '-m', 'ipykernel_launcher', '-f', '{connection_file}'],
+                'argv': [sys.executable, '-u', '-m', 'ipykernel_launcher', '-f', '{connection_file}'],
                 'display_name': 'Worktree-local EDA', 'language': 'python',
             }), encoding='utf-8')
             manager = AsyncKernelManager(kernel_name='t02-eda', connection_file=str(run_dir / 'connection.json'),
                                          kernel_spec_manager=KernelSpecManager(kernel_dirs=[str(kernels)]))
+            # Cell completion alone is insufficient: never silently accept an output-channel timeout.
             client = NotebookClient(document, km=manager, timeout=timeout, allow_errors=False,
-                                    force_raise_errors=True,
+                                    force_raise_errors=True, raise_on_iopub_timeout=True, iopub_timeout=30,
                                     resources={'metadata': {'path': str(root)}})
             # Async channels keep per-cell timeouts effective; explicitly clean an externally supplied KM.
             client.execute(cleanup_kc=True, env=kernel_environment(data_dir, run_dir), cwd=str(root))
