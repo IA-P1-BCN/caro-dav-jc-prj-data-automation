@@ -68,6 +68,13 @@ Los CSV no están en Git. Se descargan de la release `data-v1` de este repo y se
 Cada PR añade aquí una entrada con lo que aporta y cómo probarlo
 (véase [docs/agents/workflow.md](docs/agents/workflow.md)).
 
+- **T11 (#14): Exploración Olist y diagnóstico de diferencias monetarias.**
+  - [Notebook con resultados agregados y gráficos PNG](analysis/olist_eda.ipynb): cobertura,
+    importes, entregas, concentración y búsqueda de posibles contrapartidas, sin atribuir causas.
+  - [Reproducción, recursos necesarios, pruebas y límites](docs/verification/T11.md).
+  - Preparado por David Lafuente (@davidlafuentem), con asistencia de OpenCode. La reproducción
+    usa el ejecutor y versiones de T02 (PR #16), aún pendiente de integración. Los listados
+    individuales permanecen en resultados locales ignorados y no se publican.
 - **T01 (#1): Contrato inicial de datos.** Especificación OpenSpec de los tres CSV, los cinco
   indicadores, los gráficos y los filtros, con ejemplos comprobables. Detalle en la sección T01.
 - **T03 (#3): Docker Compose + importación Olist en MySQL**
