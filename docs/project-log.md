@@ -179,3 +179,19 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   con dependencia T05 visible y sin cerrar #6. No se autoriza ni realiza merge.
 - Se comprobarán CI de cada cabecera publicada y solicitud de revisión de forma separada;
   los resultados locales anteriores no se convierten en evidencia remota por el push.
+
+## 2026-12-04 · T06: fallo de fixture detectado en Windows
+
+- CP publicado: T05 `2036153` en PR #18 lista para revisión, T06 `140700f` en PR #20 parcial;
+  Caro solicitada en ambas, sin merge. T05 run `47319485786` completo correcto.
+- T06 run `47319739060`: Linux/OpenSpec correctos, Windows 136 correctas y una prueba fallida.
+  El test de versión usaba lectura/escritura con codificación predeterminada: en CP1252 la
+  sustitución de texto UTF-8 no ocurría y los bytes finales quedaban intactos. El parser de
+  producción aceptaba correctamente la versión 1 que la fixture no había cambiado.
+- Se reproduce ese mecanismo sin depender de la locale del host y se corrige únicamente
+  la fixture: UTF-8 explícito y verificación previa de mutación real antes de esperar rechazo.
+  Sin cambios de parser/validación/consultas o datos reales. Pendiente comprobar la corrección
+  local y CI remota de su revisión exacta; no se da por superado Windows todavía.
+- Corrección local verificada: 138 tests comunes, 33 T06 dentro de contenedor Linux, lint
+  y OpenSpec correctos. Se publica como seguimiento de la misma entrega autorizada y se
+  espera la CI nueva; la producción y las fuentes de la prueba Olist no cambian.

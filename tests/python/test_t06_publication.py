@@ -69,8 +69,27 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(contract.sha256, hashlib.sha256(SPEC.read_bytes()).hexdigest())
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / 'spec.md'
-            path.write_text(SPEC.read_text().replace('versión **1**', 'versión **2**'))
+            original = SPEC.read_text(encoding='utf-8')
+            self.assertIn('versión **1**', original)
+            modified = original.replace('versión **1**', 'versión **2**')
+            self.assertNotEqual(modified, original, 'The fixture must really change the contract version')
+            path.write_text(modified, encoding='utf-8')
+            self.assertNotEqual(path.read_bytes(), SPEC.read_bytes())
             with self.assertRaises(ContractError):
+                load_contract(path)
+
+    def test_legacy_encoding_can_silently_leave_a_negative_fixture_unchanged(self):
+        # Reproduce Windows' legacy encoding boundary without relying on this host's locale.
+        original = SPEC.read_bytes()
+        wrong_text = original.decode('cp1252')
+        unchanged = wrong_text.replace('versión **1**', 'versión **2**').encode('cp1252')
+        self.assertEqual(unchanged, original)
+        corrected = original.decode('utf-8').replace('versión **1**', 'versión **2**').encode('utf-8')
+        self.assertNotEqual(corrected, original)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'spec.md'
+            path.write_bytes(corrected)
+            with self.assertRaisesRegex(ContractError, 'another T01 version'):
                 load_contract(path)
 
     def test_acceptance_preserves_counts_money_and_warnings(self):
