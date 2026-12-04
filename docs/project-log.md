@@ -109,3 +109,105 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   como propias las de `7204a7a`.
 - Pendientes: revisión del consumidor, desarrollo y pruebas del protocolo en sus issues,
   registro de revisión manual T02 e integración autorizada separadamente.
+
+## 2026-12-03 · T05: actualización desde las últimas PR integradas
+
+- Solicitud: continuar T05 desde main actualizado, sin perder la preparación local existente.
+- Base incorporada por avance directo: `f87d054b22adb32e12e988712d162c39793e0425`, con
+  T04/#15, T02/#16 y T11/#17 mergeadas. No se hace merge remoto ni commit/push T05.
+- Copia de seguridad local conservada; 19 archivos no versionados restaurados inicialmente
+  byte a byte. Se resuelven solapamientos de README/workflow conservando main y aportaciones
+  T05. Los textos de preparación se actualizan para no seguir tratando T02/T04 como abiertas.
+- Verificación: 18 pruebas T05 correctas con Python 3.12.11; no se arranca Docker o MySQL.
+- Pendientes: adaptar dependencias y CI comunes, acordar montaje SQL y repetir integración
+  final con servicios ficticios aislados. Procedimiento/resultados en `docs/verification/T05.md`.
+
+## 2026-12-03 · T05: cierre técnico local y coordinación final
+
+- Objetivo autorizado: completar el máximo de T05 sin editar Compose de Juan Carlos o
+  implementar publicación T06, y concretar lo necesario para terminar la entrega.
+- Dependencias: se conserva la versión/hashes del conector solo en `etl/requirements.lock`
+  dentro de Docker. Entorno dev exclusivo preparado desde T02 con pip check correcto;
+  se confirma ausencia de conector en host y pruebas sin dependencia de MySQL compartido.
+- Pruebas ETL incluidas en pytest común y lint; dos regresiones nuevas (driver ausente y
+  consulta sin tabla). Resultado: **125 pruebas correctas**, 20 ETL dentro de Docker correctas,
+  Ruff correcto y tres cambios OpenSpec válidos. Build con hashes/pip check y smoke correctos.
+- Integración local real con MySQL 8.4.13 ficticio, run
+  `d89115882d58469a8e19f09d89cce18b`: consultas exactas T04, snapshot, tipos, fallos y
+  selección vacía correctos; 3 pedidos / 4 artículos / 3 pagos. Fuentes identificadas por
+  hashes antes/después, base `f87d054` y dirty. Todos los recursos temporales retirados,
+  contenedores previos conservados; no se usa Olist o una base de otro integrante.
+- CI ampliada localmente con job Docker Linux, sin secretos/artefactos/publicación de imagen;
+  YAML/acciones por SHA comprobados. No se afirma que la CI remota T05 haya ejecutado.
+- Compose intacto y validado en lectura; se confirma montaje SQL pendiente. Manual T05 contiene
+  procedimiento reproducible y petición concreta a Juan Carlos: coordinar montaje de consultas,
+  cuenta/permisos de lectura y revisión. No son necesarias sus credenciales personales.
+- Sin commit/push/PR/merge o cambios del Project. Su preparación de automatización continúa
+  incompleta; no se confunde CI preparada con tarjeta automatizada ni issue terminada.
+
+## 2026-12-03 · T05: publicación autorizada como borrador
+
+- El usuario confirma envío de la petición a Juan Carlos y autoriza commit/push y preparar PR.
+  Se conserva la rama exclusiva T05 y destino main. No se hace merge ni se cierra la issue.
+- Decisión: PR en borrador con `Refs #5`, explícitamente incompleta hasta coordinar montaje
+  SQL/cuenta y verificar Compose. Revisión principal prevista: Juan Carlos; no se presenta
+  el borrador como listo para aprobar. Manual de reproducción en `docs/verification/T05.md`.
+- Se publica solo código, fixtures ficticias y documentación de T05, más su integración de
+  pruebas/CI. Sin originales, `.env`, credenciales, imágenes o informes locales de integración.
+- La CI remota de la cabecera y el enlace de PR se verificarán después de publicar; no se
+  infiere su resultado del éxito de las 125 pruebas locales ni de otras PR del proyecto.
+
+## 2026-12-03 · T05: extracción sobre Olist real y permiso de montaje
+
+- El usuario solicita prueba real y comunica autorización de Juan Carlos para añadir el
+  montaje SQL; pide usuario de lectura y deja revisión para mañana. Se añade solo el
+  montaje autorizado en Compose, sin modificar scripts T03/T04 ni dashboard.
+- Ensayo aislado con los nueve originales verificados montados en solo lectura: importador
+  T03, controles T04, extractor y CLI T05 con usuario temporal solo SELECT. Credenciales en
+  `.env` por ejecución, ignorado/protegido; no se prepara un usuario permanente o `.env` raíz.
+- Run final `477a8b3962b54464a9d7053b347aad69`: correcto también para el servicio ETL de
+  Compose aislado. 96.478 pedidos / 110.197 artículos / 100.756 pagos; importes exactos contra
+  MySQL independiente y evidencia T01. 14 bloqueos y ocho diferencias T04 a cero.
+- Preparación corrigió un uso incorrecto de `Path.open`; otro intento falló por opción
+  Compose no soportada y se repitió con éxito. No se atribuyen a datos o extracción.
+- Recursos temporales eliminados, originales sin cambios y contenedores previos conservados.
+  Logs con posibles referencias individuales permanecen ignorados. No se publica output T06.
+- Suite de 125 tests, lint y OpenSpec correctos. Manual T05 conserva pasos, efectos, fuentes,
+  resultados y límites. Cambios aún locales; sin nuevo commit/push/PR/merge de esta sesión.
+
+## 2026-12-03 · T05: defecto de permisos de fixture detectado por CI
+
+- Al revisar la dependencia de T06 se comprobó run `47207552428` de PR #18: Python
+  Linux/Windows y OpenSpec correctos; Docker falló al leer el SQL temporal del smoke,
+  antes de probar conexión. El usuario autoriza corregir T05 sin mezclarlo con T06.
+- Causa investigada: fixture temporal privada 0700 y lector UID 10001. El éxito previo de
+  Docker Desktop/macOS no equivalía a verificar permisos de un montaje en Linux nativo.
+  Se reprodujo denegación/lectura entre dos UID dentro de un tmpfs Linux.
+- Corrección limitada a SQL ficticio público, permisos explícitos sin escritura general,
+  precomprobación de lectura y regresión Linux. `.env`/SQL real/permisos ETL intactos.
+- Resultado local: 129 tests comunes y 24 en contenedor correctos; smoke con UID 10001,
+  regresión de permisos, conexión rechazada y lock correcto; lint/OpenSpec correctos.
+  Integración MySQL ficticia `0b67fd9d1cde4239aa8de5fe978505a0` correcta y retirada.
+- Diferenciar preparación/lectura de conexión permite diagnosticar el fallo sin ocultarlo.
+  Queda CP autorizado por separado y observar CI nueva completa; no se declara arreglado
+  el job remoto solo por estas pruebas. Sin cambios en la rama T06 o mutaciones del Project.
+
+## 2026-12-03 · T05: punto de extensión de lectura para T06
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. El usuario pide avanzar
+  T06 con conexión real a MySQL, manteniendo pequeños ajustes de ambas tareas separados.
+- Se añade consumidor opcional dentro de la instantánea de `extract`: comportamiento
+  anterior conservado, sin reglas T06 o publicación dentro de T05. Dos regresiones nuevas.
+- Local: 131 pruebas correctas (26 ETL) y lint correcto. Integración conjunta ficticia T06
+  `086293fbf1d64882ae898caa7af438c5` correcta: cuenta SELECT-only, mismo snapshot pese a
+  commit concurrente y publicación válida. No se toca Compose ni la base del equipo.
+- Documentación y pasos en `docs/verification/T05.md`. Cambios locales sobre `ab1d992`;
+  sin nuevo CP/CI o merge. La revisión de PR #18 sigue pendiente.
+
+## 2026-12-04 · T05: preparación de CP y revisión de Caro
+
+- El usuario autoriza CP del ajuste y revisión de Caro (@carovasq); confirma expresamente
+  pasar PR #18 de borrador a lista para revisión. T06 se publica por separado y depende
+  del callback T05, sin incorporar sus commits. No se autoriza merge ni cierre de issues.
+- Se observará CI de la cabecera nueva, incluida Docker/MySQL, sin reutilizar como actual
+  la CI de `ab1d992`. Los resultados locales y Olist están identificados en el manual T05/T06.

@@ -37,8 +37,8 @@ def main():
                      '--basetemp', str(destination)]]
         print(f'Manual-review fixtures: {destination.relative_to(root).as_posix()}', flush=True)
     else:
-        # Do not rewrite or impose new style on component code owned by other issues.
-        commands = [[python, '-m', 'ruff', 'check', '--no-cache', 'tools', 'tests/python']]
+        # T05 opts its own component into the shared checks; do not rewrite other components.
+        commands = [[python, '-m', 'ruff', 'check', '--no-cache', 'tools', 'tests/python', 'etl']]
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', MPLBACKEND='Agg', PYTEST_DISABLE_PLUGIN_AUTOLOAD='1')
     for command in commands:
         subprocess.run(command, cwd=root, env=env, check=True)

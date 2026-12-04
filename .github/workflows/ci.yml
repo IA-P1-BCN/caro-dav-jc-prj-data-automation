@@ -34,8 +34,33 @@ jobs:
         run: python -B tools/bootstrap.py --group dev
       - name: Shared tooling lint
         run: python -B tools/python_checks.py lint --local-env
-      - name: Isolated notebook, T01 and dashboard tests (no Olist / MySQL)
+      - name: Isolated notebook, T01, dashboard and ETL tests (no Olist / MySQL)
         run: python -B tools/python_checks.py test --local-env
+
+  etl-docker:
+    name: ETL Docker / synthetic MySQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Build local ETL image (no push)
+        run: docker build --tag olist-etl:t05-local etl
+      - name: Unit tests in read-only container without network
+        run: >-
+          docker run --rm --network none --read-only
+          --tmpfs /tmp:rw,noexec,nosuid,size=32m
+          --volume "${{ github.workspace }}/etl:/review:ro"
+          --entrypoint python olist-etl:t05-local
+          -B -m unittest discover -s /review/tests -v
+      - name: Missing configuration and isolated refused connection
+        run: python -B etl/tests/check_container.py
+      - name: Real MySQL with disposable synthetic data only
+        run: python -B etl/tests/integration_mysql.py --project .
 
   specs:
     name: OpenSpec
