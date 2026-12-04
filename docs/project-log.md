@@ -191,3 +191,23 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
 - Diferenciar preparación/lectura de conexión permite diagnosticar el fallo sin ocultarlo.
   Queda CP autorizado por separado y observar CI nueva completa; no se declara arreglado
   el job remoto solo por estas pruebas. Sin cambios en la rama T06 o mutaciones del Project.
+
+## 2026-12-03 · T05: punto de extensión de lectura para T06
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. El usuario pide avanzar
+  T06 con conexión real a MySQL, manteniendo pequeños ajustes de ambas tareas separados.
+- Se añade consumidor opcional dentro de la instantánea de `extract`: comportamiento
+  anterior conservado, sin reglas T06 o publicación dentro de T05. Dos regresiones nuevas.
+- Local: 131 pruebas correctas (26 ETL) y lint correcto. Integración conjunta ficticia T06
+  `086293fbf1d64882ae898caa7af438c5` correcta: cuenta SELECT-only, mismo snapshot pese a
+  commit concurrente y publicación válida. No se toca Compose ni la base del equipo.
+- Documentación y pasos en `docs/verification/T05.md`. Cambios locales sobre `ab1d992`;
+  sin nuevo CP/CI o merge. La revisión de PR #18 sigue pendiente.
+
+## 2026-12-04 · T05: preparación de CP y revisión de Caro
+
+- El usuario autoriza CP del ajuste y revisión de Caro (@carovasq); confirma expresamente
+  pasar PR #18 de borrador a lista para revisión. T06 se publica por separado y depende
+  del callback T05, sin incorporar sus commits. No se autoriza merge ni cierre de issues.
+- Se observará CI de la cabecera nueva, incluida Docker/MySQL, sin reutilizar como actual
+  la CI de `ab1d992`. Los resultados locales y Olist están identificados en el manual T05/T06.

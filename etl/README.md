@@ -63,7 +63,7 @@ contenedores/red al terminar y conserva informes bajo `.artifacts/t05-integratio
   versión y hashes; Dockerfile lo instala con `--require-hashes`. No se copia ese pin al
   perfil dev/EDA ni se instala el conector en el ordenador para ejecutar estas pruebas.
 - **Entorno de host:** `task python:setup` usa el lock dev de T02 en la `.venv` de esta carpeta.
-  Sus 129 pruebas actuales incluyen las 24 unitarias ETL; `task python:lint` incluye `etl/`.
+  Sus 131 pruebas locales actuales incluyen las 26 unitarias ETL; `task python:lint` incluye `etl/`.
   Las unitarias simulan el conector. Los scripts de Docker solo necesitan biblioteca estándar
   para organizar pruebas: la conexión real la hace Python dentro de la imagen ETL.
 - `task python:test` no arranca bases ni contenedores. El MySQL de integración solo se crea

@@ -88,8 +88,13 @@ def connect_mysql(settings):
         raise ExtractionError('No se pudo conectar a MySQL; revisar configuración y servicio.') from None
 
 
-def extract(settings, queries, connector=None):
-    """All-or-error in memory. Financial/schema validation and persistence belong to T06."""
+def extract(settings, queries, connector=None, *, consume_snapshot=None):
+    """All-or-error in memory; optional trusted consumer runs before snapshot closes.
+
+    Existing callers still receive the tables. A consumer receives (connection, tables)
+    and controls the returned value. T06 may read independent evidence on that same
+    read-only transaction; this module does not implement its quality or publication.
+    """
     if set(queries) != set(DATASETS):
         raise ExtractionError('Se requieren las tres consultas externas de T04.')
     connection = None
@@ -109,7 +114,7 @@ def extract(settings, queries, connector=None):
             while batch := cursor.fetchmany(1000):
                 rows.extend(tuple(row) for row in batch)
             result[name] = Table(columns, tuple(rows))
-        return result
+        return consume_snapshot(connection, result) if consume_snapshot is not None else result
     except ExtractionError:
         raise
     except Exception:

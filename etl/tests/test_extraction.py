@@ -155,6 +155,30 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(sum(payment[-1] for item in items for payment in payments), Decimal('66.00'))
         self.assertEqual(payments[0][-2], 3)  # Installments must not multiply payment_value.
 
+    def test_snapshot_consumer_runs_before_close_without_another_connection(self):
+        connection = FakeConnection()
+        def consume(active, tables):
+            self.assertIs(active, connection)
+            self.assertFalse(active.closed or active.rolled_back)
+            self.assertEqual(active.transaction['isolation_level'], 'REPEATABLE READ')
+            self.assertTrue(active.transaction['consistent_snapshot'] and active.transaction['readonly'])
+            return tables, 'independent-reference-fixture'
+        with patch('src.extraction.connect_mysql', return_value=connection) as connect:
+            tables, evidence = extract(self.settings, self.queries, consume_snapshot=consume)
+            connect.assert_called_once_with(self.settings)
+        self.assertEqual(evidence, 'independent-reference-fixture')
+        self.assertEqual(len(tables['pedidos'].rows), 3)
+        self.assertTrue(connection.closed and connection.rolled_back)
+
+    def test_snapshot_consumer_failure_closes_and_hides_driver_details(self):
+        connection = FakeConnection()
+        def consume(active, tables):
+            raise RuntimeError('secret-test-only source failure')
+        with self.assertRaises(ExtractionError) as caught:
+            extract(self.settings, self.queries, lambda _: connection, consume_snapshot=consume)
+        self.assertNotIn('secret-test-only', str(caught.exception))
+        self.assertTrue(connection.closed and connection.rolled_back and connection.reader.closed)
+
     def test_missing_and_zero_payments_remain_distinct(self):
         tables = extract(self.settings, self.queries, lambda _: FakeConnection())
         self.assertEqual(len(tables['pedidos'].rows), 3)
