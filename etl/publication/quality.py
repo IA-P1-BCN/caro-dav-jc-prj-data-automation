@@ -26,6 +26,7 @@ class SourceReference:
     foreign_key_errors: int
     hashes: dict[str, str]
     kind: str  # 'synthetic' in fixtures, 'mysql' only in the future real adapter
+    snapshot: dict | None = None
 
 
 @dataclass(frozen=True)

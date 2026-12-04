@@ -44,3 +44,18 @@ dashboard y comprobación del almacenamiento de cada plataforma.
 #### Scenario: Synthetic evidence passes without a MySQL adapter
 - **WHEN** el núcleo supera pruebas ficticias pero T05 aún no está integrada
 - **THEN** se registra entrega parcial y no se declara completada la issue #6
+
+### Requirement: Reconciliation in the extraction snapshot
+El adaptador MySQL SHALL ejecutar la extracción, las comprobaciones T04 y las huellas del origen
+en una misma transacción consistente de lectura, antes de cerrarla. SHALL comprobar motores
+transaccionales y comparar tablas nativas con las referencias independientes de T04, sin volver
+a implementar sus fórmulas. Credenciales y detalles arbitrarios del driver no SHALL publicarse.
+
+#### Scenario: Another transaction commits a payment change
+- **WHEN** cambia un pago tras la extracción pero antes de consultar su referencia
+- **THEN** la referencia y la huella leídas en la instantánea original conservan la versión original
+- **AND** una transacción nueva puede observar la modificación confirmada
+
+#### Scenario: An extraction query silently omits legitimate payments
+- **WHEN** su resultado difiere de la referencia independiente dentro de esa instantánea
+- **THEN** se bloquea la activación del conjunto y se conserva la generación anterior

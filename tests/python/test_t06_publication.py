@@ -8,9 +8,13 @@ from datetime import datetime
 from decimal import Decimal
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -249,6 +253,46 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(PublicationError):
             publish(self.root, fixture, generation='one')
         self.assertEqual(resolve(self.root).files, before.files)
+
+    def test_interrupted_process_leaves_lock_and_old_generation_then_supervised_recovery(self):
+        publish(self.root, fixture, generation='one')
+        ready = self.root / 'synthetic-producer-ready'
+        code = '''
+import sys,time
+from pathlib import Path
+sys.path.insert(0,sys.argv[3])
+from test_t06_publication import fixture
+from etl.publication.store import publish
+def producer():
+    Path(sys.argv[2]).write_text('inside-producer')
+    time.sleep(120)
+    return fixture()
+publish(sys.argv[1],producer,generation='interrupted')
+'''
+        child = subprocess.Popen([sys.executable, '-B', '-c', code, str(self.root), str(ready),
+                                  str(Path(__file__).parent)], cwd=ROOT, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'))
+        try:
+            deadline = time.monotonic() + 15
+            while not ready.exists() and child.poll() is None and time.monotonic() < deadline:
+                time.sleep(.05)
+            self.assertTrue(ready.exists(), 'Child did not reach producer under the lock')
+            self.assertEqual(resolve(self.root).generation, 'one')
+            with self.assertRaises(PublisherBusy):
+                publish(self.root, fixture)
+        finally:
+            if child.poll() is None:
+                child.kill()
+            child.communicate(timeout=20)
+        self.assertNotEqual(child.returncode, 0)
+        self.assertTrue((self.root / '.publicacion.lock').is_dir())
+        self.assertEqual(resolve(self.root).generation, 'one')
+        with self.assertRaises(PublisherBusy):
+            publish(self.root, fixture)
+        # Test-only supervised recovery: the sole other writer is confirmed terminated.
+        (self.root / '.publicacion.lock').rmdir()
+        publish(self.root, fixture, generation='recovered')
+        self.assertEqual(resolve(self.root).generation, 'recovered')
 
     def test_partial_csv_write_is_not_activated(self):
         from etl.publication.store import _write

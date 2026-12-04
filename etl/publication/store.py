@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 import uuid
 
-from .contract import load_contract
+from .contract import ROOT, SPEC, load_contract
 from .quality import validate
 
 
@@ -64,6 +64,12 @@ def _cell(value):
     return str(value)
 
 
+def _code_hashes():
+    paths = sorted(Path(__file__).parent.glob('*.py'))
+    paths += [ROOT / 'docs/verification/t01_values.py', SPEC]
+    return {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+
+
 @contextmanager
 def _exclusive(root):
     lock = root / '.publicacion.lock'
@@ -92,6 +98,7 @@ def publish(root, producer, *, generation=None, revision=None, dirty=None):
     if dirty is not None and type(dirty) is not bool:
         raise PublicationError('Dirty state must be boolean or explicitly unknown (None).')
     with _exclusive(root):
+        code_hashes = _code_hashes()
         generations = root / 'generaciones'
         generations.mkdir(mode=0o700, exist_ok=True)
         _plain(generations, directory=True)
@@ -122,8 +129,9 @@ def publish(root, producer, *, generation=None, revision=None, dirty=None):
             'totales_brl': {key: None if value is None else format(value, '.2f')
                             for key, value in result.totals.items()},
             'contrato': {'version': result.contract.version, 'sha256': result.contract.sha256},
-            'codigo': {'revision': revision, 'cambios_locales': dirty},
+            'codigo': {'revision': revision, 'cambios_locales': dirty, 'archivos_sha256': code_hashes},
             'origen': {'tipo': reference.kind, 'hashes': reference.hashes,
+                       'snapshot': reference.snapshot,
                        'recuentos': reference.counts,
                        'totales_brl': {key: None if value is None else format(value, '.2f')
                                        for key, value in reference.totals.items()},
@@ -132,6 +140,8 @@ def publish(root, producer, *, generation=None, revision=None, dirty=None):
         _write(stage / '_manifiesto.json', _json(manifest))
         # Verify the finished bundle before making even its directory public.
         _bundle(stage, generation, result.contract)
+        if _code_hashes() != code_hashes:
+            raise PublicationError('Publication code or contract changed during this run.')
         stage.rename(destination)
         selector = root / f'.selector-{uuid.uuid4().hex}.json'
         _write(selector, _json({'generacion': generation}))

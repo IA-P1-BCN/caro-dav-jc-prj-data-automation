@@ -133,3 +133,49 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   común y específico correctos. Instalación del lock npm existente comunica aviso crítico
   OpenSpec/cross-spawn (`GHSA-ghv9-86vm-4v8m`, Windows batch); se confirma con audit y se deriva
   a coordinación T02, sin actualización forzada ni afirmar explotación local.
+
+## 2026-12-03 · T06: integración MySQL, contenedor y publicación Olist
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. El usuario solicita avanzar
+  T06 funcional con MySQL; T05 #18 continúa pendiente de revisión/merge. Se mantiene la
+  separación de ramas y se introduce un callback mínimo en T05 para leer evidencia dentro
+  de su transacción; no se copia extracción o SQL a T06 ni se modifica el dashboard/Compose.
+- T06 reutiliza checks T04, concilia datos nativos y calcula huellas de siete tablas de origen
+  en la misma instantánea; entrada operacional y contenedor con contexto T05 explícito,
+  credenciales solo por entorno y UID 10001. La imagen usa T05 local más el ajuste identificado
+  por hash, no una dependencia declarada ya integrada. Huellas de código en el manifiesto;
+  revisión Git dentro del contenedor desconocida, sin inventarla.
+- MySQL ficticio run `086293fbf1d64882ae898caa7af438c5`: publicación 3/4/3 correcta, sumas
+  42.00/3.00/33.00 BRL y recursos retirados. Commit concurrente verificado sin contaminar snapshot;
+  errores de conciliación, negativos y huérfanos bloquean sin perder la salida previa.
+  Se distinguen denegación de privilegios 1142 y transacción readonly 1792.
+- Primeros intentos Olist fallaron antes de importar: el arnés pasaba MYSQL_HOST al servidor,
+  interfiriendo con el cliente de inicialización. Mecanismo reproducido, entorno separado,
+  diagnóstico de startup conservado antes de limpiar y regresión añadida, sin modificar scripts T03.
+- Run Olist `2917828422724ca08c61300765d58c9b`: correcto en MySQL 8.4.13 y contenedor T06,
+  96.478 pedidos / 110.197 artículos / 100.756 pagos; productos 13.221.498,11 BRL, flete
+  2.198.275,64 BRL y pagos 15.422.461,77 BRL, coincidentes con T01. Dos generaciones con CSV
+  idénticos y primera conservada; nueve originales intactos, contenedores/red retirados.
+- Pruebas iniciales ampliadas: 136 comunes correctas, 31 T06 correctas en Linux; tras regresión
+  de entorno, 32 T06 correctas por Task. T05 131 correctas, lint correcto. Procedimiento,
+  fallos, hashes, advertencias y límites en `docs/verification/T06.md`.
+- Pendientes: verificación final de diff, revisión/CI de cambios nuevos, integración de T05,
+  Compose/lector y Windows/almacenamiento de destino. Sin nuevo CP, PR, merge o cambios de tarjetas.
+
+## 2026-12-04 · T06: cierre de verificación local del avance MySQL
+
+- Pase final: 137 tests comunes correctos, 32 T06 también correctos en contenedor Linux;
+  Ruff y tres cambios OpenSpec estrictos correctos. T05: 26 tests en contenedor correctos.
+- Repetición ficticia por Task con entorno separado para servidor y cliente:
+  `b110816500494ad68b9bff05a9e20d4c`, correcta y recursos temporales retirados. La ejecución
+  Olist identificada en el hito anterior conserva su evidencia exacta de código e imagen.
+- El avance permanece local en sus dos ramas; no se ha repetido CP ni se atribuye CI anterior
+  a los nuevos cambios. Integración de T05, revisión y entorno compartido continúan pendientes.
+
+## 2026-12-04 · T05/T06: autorización de publicación separada
+
+- El usuario autoriza CP de ambos avances y revisión de Caro (@carovasq), y confirma
+  expresamente pasar PR #18 de borrador a lista para revisión. T06 se entrega parcial,
+  con dependencia T05 visible y sin cerrar #6. No se autoriza ni realiza merge.
+- Se comprobarán CI de cada cabecera publicada y solicitud de revisión de forma separada;
+  los resultados locales anteriores no se convierten en evidencia remota por el push.
