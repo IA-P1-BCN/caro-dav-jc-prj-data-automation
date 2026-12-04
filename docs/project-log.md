@@ -109,3 +109,89 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   como propias las de `7204a7a`.
 - Pendientes: revisión del consumidor, desarrollo y pruebas del protocolo en sus issues,
   registro de revisión manual T02 e integración autorizada separadamente.
+
+## 2026-12-03 · T06: núcleo local de validación/publicación
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode, inicia núcleo independiente
+  en `feat/6-validated-csv-publication`, base main `f87d054`. T05 #18 sigue en borrador sin
+  revisión/merge; no se copian su extracción ni commits y no se modifica el dashboard.
+- Esquemas/tipos leídos desde T01; comprobaciones exactas, evidencia de origen explícita,
+  generaciones separadas, exclusión previa al productor, manifiesto y selector final. Revisión
+  inicial detectó que comparar literalmente reglas numéricas con explicación podía omitirlas;
+  se corrigió y añadió una regresión que verifica el error concreto antes de conciliación.
+- Pruebas ficticias: primer pase común 122 correctas; suite T06 ampliada 21 correctas con
+  Python 3.12.11. Ruff específico correcto. Contenedor Linux UID 10001: primer pase 17 correcto;
+  prueba adicional con escritor rw y lector ro confirma lectura consistente y EROFS 30 al
+  intentar escribir. Volumen propio retirado. Evidencia y pasos en `docs/verification/T06.md`.
+- Propuesta implementada de bloqueo abandonado: fallar sin eliminarlo automáticamente;
+  recuperación real y metadatos necesitan revisión del equipo. No se afirma durabilidad ante
+  corte eléctrico ni compatibilidad Windows verificada. Sin salida real activada.
+- Pendientes: T05 integrada, conciliación independiente de la misma instantánea MySQL,
+  entrada/empaquetado, lector T07/T08, procesos/interrupción y almacenamiento de destino.
+  Automatización Project incompleta; sin cambios de tarjeta o configuración. Sin CP/PR de T06.
+- Pase final: 126 tests comunes correctos, 21 T06 correctos también en Linux UID 10001, lint
+  común y específico correctos. Instalación del lock npm existente comunica aviso crítico
+  OpenSpec/cross-spawn (`GHSA-ghv9-86vm-4v8m`, Windows batch); se confirma con audit y se deriva
+  a coordinación T02, sin actualización forzada ni afirmar explotación local.
+
+## 2026-12-03 · T06: integración MySQL, contenedor y publicación Olist
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. El usuario solicita avanzar
+  T06 funcional con MySQL; T05 #18 continúa pendiente de revisión/merge. Se mantiene la
+  separación de ramas y se introduce un callback mínimo en T05 para leer evidencia dentro
+  de su transacción; no se copia extracción o SQL a T06 ni se modifica el dashboard/Compose.
+- T06 reutiliza checks T04, concilia datos nativos y calcula huellas de siete tablas de origen
+  en la misma instantánea; entrada operacional y contenedor con contexto T05 explícito,
+  credenciales solo por entorno y UID 10001. La imagen usa T05 local más el ajuste identificado
+  por hash, no una dependencia declarada ya integrada. Huellas de código en el manifiesto;
+  revisión Git dentro del contenedor desconocida, sin inventarla.
+- MySQL ficticio run `086293fbf1d64882ae898caa7af438c5`: publicación 3/4/3 correcta, sumas
+  42.00/3.00/33.00 BRL y recursos retirados. Commit concurrente verificado sin contaminar snapshot;
+  errores de conciliación, negativos y huérfanos bloquean sin perder la salida previa.
+  Se distinguen denegación de privilegios 1142 y transacción readonly 1792.
+- Primeros intentos Olist fallaron antes de importar: el arnés pasaba MYSQL_HOST al servidor,
+  interfiriendo con el cliente de inicialización. Mecanismo reproducido, entorno separado,
+  diagnóstico de startup conservado antes de limpiar y regresión añadida, sin modificar scripts T03.
+- Run Olist `2917828422724ca08c61300765d58c9b`: correcto en MySQL 8.4.13 y contenedor T06,
+  96.478 pedidos / 110.197 artículos / 100.756 pagos; productos 13.221.498,11 BRL, flete
+  2.198.275,64 BRL y pagos 15.422.461,77 BRL, coincidentes con T01. Dos generaciones con CSV
+  idénticos y primera conservada; nueve originales intactos, contenedores/red retirados.
+- Pruebas iniciales ampliadas: 136 comunes correctas, 31 T06 correctas en Linux; tras regresión
+  de entorno, 32 T06 correctas por Task. T05 131 correctas, lint correcto. Procedimiento,
+  fallos, hashes, advertencias y límites en `docs/verification/T06.md`.
+- Pendientes: verificación final de diff, revisión/CI de cambios nuevos, integración de T05,
+  Compose/lector y Windows/almacenamiento de destino. Sin nuevo CP, PR, merge o cambios de tarjetas.
+
+## 2026-12-04 · T06: cierre de verificación local del avance MySQL
+
+- Pase final: 137 tests comunes correctos, 32 T06 también correctos en contenedor Linux;
+  Ruff y tres cambios OpenSpec estrictos correctos. T05: 26 tests en contenedor correctos.
+- Repetición ficticia por Task con entorno separado para servidor y cliente:
+  `b110816500494ad68b9bff05a9e20d4c`, correcta y recursos temporales retirados. La ejecución
+  Olist identificada en el hito anterior conserva su evidencia exacta de código e imagen.
+- El avance permanece local en sus dos ramas; no se ha repetido CP ni se atribuye CI anterior
+  a los nuevos cambios. Integración de T05, revisión y entorno compartido continúan pendientes.
+
+## 2026-12-04 · T05/T06: autorización de publicación separada
+
+- El usuario autoriza CP de ambos avances y revisión de Caro (@carovasq), y confirma
+  expresamente pasar PR #18 de borrador a lista para revisión. T06 se entrega parcial,
+  con dependencia T05 visible y sin cerrar #6. No se autoriza ni realiza merge.
+- Se comprobarán CI de cada cabecera publicada y solicitud de revisión de forma separada;
+  los resultados locales anteriores no se convierten en evidencia remota por el push.
+
+## 2026-12-04 · T06: fallo de fixture detectado en Windows
+
+- CP publicado: T05 `2036153` en PR #18 lista para revisión, T06 `140700f` en PR #20 parcial;
+  Caro solicitada en ambas, sin merge. T05 run `47319485786` completo correcto.
+- T06 run `47319739060`: Linux/OpenSpec correctos, Windows 136 correctas y una prueba fallida.
+  El test de versión usaba lectura/escritura con codificación predeterminada: en CP1252 la
+  sustitución de texto UTF-8 no ocurría y los bytes finales quedaban intactos. El parser de
+  producción aceptaba correctamente la versión 1 que la fixture no había cambiado.
+- Se reproduce ese mecanismo sin depender de la locale del host y se corrige únicamente
+  la fixture: UTF-8 explícito y verificación previa de mutación real antes de esperar rechazo.
+  Sin cambios de parser/validación/consultas o datos reales. Pendiente comprobar la corrección
+  local y CI remota de su revisión exacta; no se da por superado Windows todavía.
+- Corrección local verificada: 138 tests comunes, 33 T06 dentro de contenedor Linux, lint
+  y OpenSpec correctos. Se publica como seguimiento de la misma entrega autorizada y se
+  espera la CI nueva; la producción y las fuentes de la prueba Olist no cambian.
