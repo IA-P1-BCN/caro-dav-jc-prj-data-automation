@@ -20,18 +20,21 @@ WITH selected AS (
 ), monthly AS (
   SELECT DATE_FORMAT(purchase, '%Y-%m') AS month, COUNT(*) AS n FROM selected GROUP BY month
 ), sellers_top AS (
-  SELECT i.seller_id AS seller, SUM(i.price) AS amount
+  SELECT i.seller_id AS seller, SUM(i.price) AS amount,
+         ROW_NUMBER() OVER (ORDER BY SUM(i.price) DESC, i.seller_id COLLATE utf8mb4_bin) AS position
   FROM selected s JOIN order_items i ON i.order_id = s.order_id
-  GROUP BY i.seller_id ORDER BY amount DESC, seller LIMIT 10
+  GROUP BY i.seller_id ORDER BY position LIMIT 10
 ), categories_top AS (
   SELECT p.product_category_name AS original,
          COALESCE(t.product_category_name_english, p.product_category_name, 'Sin categoría') AS label,
-         SUM(i.price) AS amount
+         SUM(i.price) AS amount,
+         ROW_NUMBER() OVER (ORDER BY SUM(i.price) DESC, p.product_category_name IS NULL,
+                                    p.product_category_name COLLATE utf8mb4_bin) AS position
   FROM selected s JOIN order_items i ON i.order_id = s.order_id
   LEFT JOIN products p ON p.product_id = i.product_id
   LEFT JOIN categoria_traduccion t ON t.product_category_name = p.product_category_name
   GROUP BY p.product_category_name, t.product_category_name_english
-  ORDER BY amount DESC, original IS NULL, original LIMIT 10
+  ORDER BY position LIMIT 10
 )
 SELECT (SELECT COUNT(*) FROM selected), (SELECT COUNT(*) FROM people),
   ROUND(100.00 * (SELECT COUNT(*) FROM people WHERE purchases >= 2)
@@ -49,6 +52,6 @@ SELECT (SELECT COUNT(*) FROM selected), (SELECT COUNT(*) FROM people),
         (SELECT DATE_FORMAT(MIN(order_purchase_timestamp), '%Y-%m') FROM orders WHERE order_status='delivered')),
       COALESCE(DATE_FORMAT(@t10_end, '%Y-%m'),
         (SELECT DATE_FORMAT(MAX(order_purchase_timestamp), '%Y-%m') FROM orders WHERE order_status='delivered'))),
-    'sellers', (SELECT JSON_ARRAYAGG(JSON_ARRAY(SHA2(seller, 256), CAST(amount AS CHAR))) FROM sellers_top),
-    'categories', (SELECT JSON_ARRAYAGG(JSON_ARRAY(label, CAST(amount AS CHAR))) FROM categories_top)
+    'sellers', (SELECT JSON_ARRAYAGG(JSON_ARRAY(SHA2(seller, 256), CAST(amount AS CHAR), position)) FROM sellers_top),
+    'categories', (SELECT JSON_ARRAYAGG(JSON_ARRAY(label, CAST(amount AS CHAR), position)) FROM categories_top)
   );

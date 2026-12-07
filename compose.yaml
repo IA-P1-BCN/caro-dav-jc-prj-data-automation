@@ -8,7 +8,8 @@ x-etl-environment: &etl-environment
   MYSQL_PORT: "3306"
   MYSQL_DATABASE: ${MYSQL_DATABASE:-olist}
   MYSQL_USER: ${MYSQL_ETL_USER:-olist_reader}
-  MYSQL_PASSWORD: ${MYSQL_ETL_PASSWORD:?Set MYSQL_ETL_PASSWORD in your private environment file}
+  # Old installations can still inspect/stop services; publication validates this explicitly.
+  MYSQL_PASSWORD: ${MYSQL_ETL_PASSWORD:-}
   ETL_TIMEOUT_SECONDS: ${ETL_TIMEOUT_SECONDS:-120}
 
 services:

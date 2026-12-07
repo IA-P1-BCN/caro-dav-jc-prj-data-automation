@@ -44,9 +44,9 @@ class Page:
 
 EXPECTED = {'people': {'Una compra': 2, 'Dos o más': 1}, 'states': [['SP', '10.00']],
             'months': [['2017-01', 2], ['2017-03', 1]], 'calendar': ['2017-01', '2017-03'],
-            'sellers': [[hashlib.sha256(key.encode()).hexdigest(), str(value)]
-                        for key, value in (('synthetic1', 10), ('synthetic2', 20))],
-            'categories': [['alpha', '15.00'], ['beta', '30.00']]}
+            'sellers': [[hashlib.sha256(key.encode()).hexdigest(), str(value), rank]
+                        for key, value, rank in (('synthetic1', 10, 2), ('synthetic2', 20, 1))],
+            'categories': [['alpha', '15.00', 2], ['beta', '30.00', 1]]}
 
 
 class GraphCheckerTests(unittest.TestCase):
@@ -84,3 +84,24 @@ class GraphCheckerTests(unittest.TestCase):
         self.page.rankings['categorias']['data'][0]['x'][0] = 14
         with self.assertRaisesRegex(AssertionError, 'categorias ranking differs'):
             check_graphs(self.page, self.expected)
+
+    def test_seller_tie_in_wrong_key_order_fails(self):
+        self.page.rankings['vendedores']['data'][0] = {'y': ['synthetic1', 'synthetic2'], 'x': [10, 10]}
+        self.expected['sellers'] = [[hashlib.sha256(key.encode()).hexdigest(), '10.00', rank]
+                                    for key, rank in (('synthetic1', 1), ('synthetic2', 2))]
+        with self.assertRaisesRegex(AssertionError, 'vendedores ranking differs'):
+            check_graphs(self.page, self.expected)
+
+    def test_missing_category_not_last_in_tie_fails(self):
+        self.page.rankings['categorias']['data'][0] = {'y': ['alpha', 'Sin categoría'], 'x': [10, 10]}
+        self.expected['categories'] = [['Sin categoría', '10.00', 2], ['alpha', '10.00', 1]]
+        with self.assertRaisesRegex(AssertionError, 'categorias ranking differs'):
+            check_graphs(self.page, self.expected)
+
+    def test_correct_ties_and_missing_category_pass(self):
+        self.page.rankings['vendedores']['data'][0] = {'y': ['synthetic2', 'synthetic1'], 'x': [10, 10]}
+        self.expected['sellers'] = [[hashlib.sha256(key.encode()).hexdigest(), '10.00', rank]
+                                    for key, rank in (('synthetic1', 1), ('synthetic2', 2))]
+        self.page.rankings['categorias']['data'][0] = {'y': ['Sin categoría', 'alpha'], 'x': [10, 10]}
+        self.expected['categories'] = [['Sin categoría', '10.00', 2], ['alpha', '10.00', 1]]
+        check_graphs(self.page, self.expected)

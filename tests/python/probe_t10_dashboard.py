@@ -52,9 +52,12 @@ def check_graphs(app, expected):
         trace = graph_specs(app)[3]['data'][0]
         labels = [hashlib.sha256(label.encode()).hexdigest() for label in trace['y']] \
             if dimension == 'vendedores' else trace['y']
-        actual = sorted((label, money(value)) for label, value in zip(labels, trace['x'], strict=True))
-        target = sorted((label, money(value)) for label, value in expected[key])
-        assert actual == target, f'{dimension} ranking differs from SQL (identifiers not logged)'
+        actual = [(label, money(value)) for label, value in zip(labels, trace['x'], strict=True)]
+        # Plotly displays the top 10 in reverse order. SQL supplies rank explicitly: JSON
+        # aggregation order is unspecified, and sorting labels/hashes would hide wrong ties.
+        target = [(label, money(value)) for label, value, rank
+                  in sorted(expected[key], key=lambda row: row[2], reverse=True)]
+        assert actual == target, f'{dimension} ranking differs from SQL, including ties (identifiers not logged)'
         assert list(trace['x']) == sorted(trace['x']), 'Ranking is not ordered'
 
 

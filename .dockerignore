@@ -1,4 +1,4 @@
-# Root build context is ONLY for the T06 image; never send local data or credentials.
+# Root context serves T06 and fetch (which copies nothing); never send local data or credentials.
 **
 !etl/
 !etl/src/

@@ -23,6 +23,22 @@ una raíz vacía y no SHALL reparar automáticamente cuentas o permisos de datos
 - **WHEN** la raíz no está vacía y necesita cambiar propietario o modo
 - **THEN** la preparación falla sin cambios recursivos
 
+#### Scenario: Existing output is writable despite different ownership
+- **WHEN** el UID/GID 10001 puede crear, escribir, renombrar y retirar temporales en la salida existente
+- **THEN** se reutiliza sin cambiar propietarios, modos o contenido publicado
+
+#### Scenario: An older environment lacks reader credentials
+- **WHEN** se inspecciona o detiene Compose sin MYSQL_ETL_PASSWORD
+- **THEN** la interpolación no bloquea esas operaciones y la publicación sigue exigiendo credenciales válidas
+
+#### Scenario: Task selects a different private environment
+- **WHEN** se elige OLIST_ENV_FILE por argumento o variable exportada
+- **THEN** interpolación Compose y env_file de los servicios usan el mismo archivo seleccionado
+
+#### Scenario: First demo creates an example environment
+- **WHEN** el archivo conserva contraseñas de ejemplo
+- **THEN** se detiene antes de invocar Docker y pide editar las tres contraseñas
+
 ### Requirement: Isolated and honest review evidence
 Las pruebas SHALL identificar revisión, fuentes y datos, usar recursos locales exclusivos y separar
 evidencia ficticia, real, automática, visual y Windows. La referencia SQL de revisión SHALL quedar

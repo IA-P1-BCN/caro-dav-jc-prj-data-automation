@@ -13,6 +13,8 @@ David Lafuente (@davidlafuentem), con asistencia de OpenCode.
 - [x] Reunir evidencia Windows T09 de Carolay, identificando revisión y límites de publicación manual.
 - [ ] Repetir en Windows las diferencias de cuenta/permisos/comandos introducidas por esta revisión T10.
 - [x] Contrastar autoría Olist y licencia CC BY-NC-SA 4.0 en la fuente oficial.
+- [x] Corregir migración de configuración/salida y verificar acceso real UID 10001 con fixtures de montajes.
+- [x] Probar selección de entorno por Task, primer arranque sin descarga y desempates del ranking.
 - [ ] Registrar explicación conjunta del equipo con fecha real y participantes, sin presumir comprensión.
 - [ ] Acordar automatización/gestión temporal de tarjeta sin presumir permisos remotos.
 - [ ] Publicación autorizada, revisión por compañeros y comprobación posterior a integración.

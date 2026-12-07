@@ -15,7 +15,7 @@ Carlos y dashboard de Carolay sin modificar sus dependencias, Dockerfile o códi
   transitivas pueden diferir; ejecutar y registrar siempre el perfil documentado. No editar locks
   manualmente ni afirmar equivalencia de entornos solo por compartir dependencias directas.
 - Datos/indicadores: especificación T01 enlazada en AGENTS.md. Hashes de entrada: `data/SHA256SUMS`.
-- Servicios ratificados: `mysql`, `etl`, `dashboard`; herramientas `fetch`/`importer`. Se conservan
+- Servicios ratificados: `mysql`, `etl` (diagnóstico), `publisher` y `dashboard`; herramientas `fetch`/`importer`. Se conservan
   `data/raw/` y `output/`; el acuerdo físico de generaciones figura en la sección siguiente. T02 no
   implementa ETL ni cambia Compose. El nombre del notebook de T11 es `analysis/olist_eda.ipynb`.
 
@@ -25,7 +25,7 @@ Carlos y dashboard de Carolay sin modificar sus dependencias, Dockerfile o códi
 
 **Diseño autorizado el 2026-12-03; publicación T06 y lector T08 implementados e integrados.**
 T10 conecta el recorrido Compose y verifica su comportamiento. Resultados y limitaciones de cada
-entorno se conservan en [T10](verification/T10.md) y T09/Windows cuando esté disponible; no se
+entorno se conservan en [T10](verification/T10.md) y [T09/Windows](verification/T09.md); no se
 presenta una prueba ficticia o de componente como verificación completa del entorno final.
 Esta sección es la fuente del acuerdo físico de rutas y selección. Las columnas, reglas de
 validación y exigencias de trazabilidad siguen únicamente en la especificación T01. La
@@ -85,7 +85,8 @@ por ejecución. No admite barras, puntos, rutas absolutas ni enlaces fuera de es
 
 En Compose, `./output` se monta por defecto en `/app/output`: ETL con escritura y dashboard
 con lectura solamente. `OLIST_OUTPUT_DIR` permite una carpeta exclusiva para revisión. T10 conecta
-el publicador y la preparación explícita de una raíz vacía; no cambia recursivamente salidas
+el publicador y la comprobación de acceso como UID/GID 10001, con preparación solo de una raíz
+vacía inaccesible; reutiliza las salidas ya accesibles sin cambiar sus permisos. No cambia recursivamente salidas
 existentes ni activa un escritor nuevo contra un lector antiguo. El modo Compose exige una
 publicación; el modo demostración independiente de T07 sigue identificado como ficticio.
 
@@ -94,8 +95,10 @@ publicación; el modo demostración independiente de T07 sigue identificado como
 T06 implementa preparación, validación, trazabilidad, exclusión y activación; T07/T08 implementa
 lector y mensajes. Sus pruebas ficticias no sustituyen el recorrido de cada plataforma.
 T10/Mac y T09/Windows registran recursos, permisos, montajes, lectura de una generación,
-conservación ante fallo y reinicio, y los contrastes con origen real. Recuperación fuera de
-fixtures y Windows siguen pendientes mientras no haya evidencia. El reemplazo del selector
+conservación ante fallo y reinicio, y los contrastes con origen real. T09 ya aporta el recorrido
+Windows de su revisión histórica; siguen pendientes las diferencias actuales de cuenta,
+permisos y comandos de T10. Recuperación fuera de fixtures no queda acreditada por esos recorridos.
+El reemplazo del selector
 no garantiza durabilidad frente a pérdida eléctrica o soporte NFS/SMB.
 
 ## Instalación local

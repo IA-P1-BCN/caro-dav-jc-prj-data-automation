@@ -585,3 +585,32 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   tras informar de historial remoto, notificaciones y ejecución de CI. Sin autorización de
   merge, cierre de issue, tarjetas, secretos o configuración. La CI del SHA que se publique
   se comprobará por separado; los resultados anteriores son locales con huellas verificadas.
+
+## 2026-12-07 · T10: correcciones de migración tras revisión de Juan Carlos
+
+- Revisión sobre `14c6e3a` de PR #24: Juan Carlos detecta incompatibilidad con `.env` y salidas
+  anteriores. Se reproducen sin tocar su entorno: interpolación bloqueada sin credenciales lectoras,
+  rechazo de salida no vacía y pérdida de selección del archivo al pasar un argumento de Task.
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode, corrige el ancla Compose para
+  permitir inspección/parada sin lector configurado; publicar mantiene validaciones obligatorias.
+  Task usa una única plantilla evaluada por tarea y exporta la misma ruta que interpola. La
+  primera solución con `env:` global aún fallaba si existía otra exportación: una regresión
+  reproduce ese conflicto y la solución final pasa. Se sustituye un merge de mapas YAML no
+  aceptado por el parser de Task por un ancla escalar, sin duplicar la orden autorizada.
+- Preparación prueba acceso real en un hijo UID/GID 10001, sin grupos suplementarios; reutiliza
+  salidas accesibles sin cambiar permisos/contenido y solo inicializa una raíz vacía inaccesible.
+  Montajes reales `c0006037698d4e358c072e932017a276`: correctos en volumen Linux aislado y bind
+  del host; conservación y denegación específica verificadas, volumen retirado. No acredita
+  un host Linux nativo completo ni Windows. Se documenta el efecto del modo 0700 para el host.
+- Primer demo con archivo de ejemplo se detiene antes de Docker; backups y mensajes usan la
+  ruta elegida. SQL de revisión aporta posición del ranking y detecta desempates incorrectos.
+  Se actualizan migración y referencias a T09 preservando su evidencia histórica.
+- Comprobaciones locales: 263 tests Python correctos, Ruff correcto; 28 Bats, ShellCheck y 5
+  cambios OpenSpec correctos. Recorridos Compose finales ficticio `878afda541e0477db2fa7c564fd19318`
+  y real `78e16706ac3b48aba1cdc10f351ed5a2`: correctos, huellas de fuentes coincidentes y limpieza
+  UUID comprobada. Captura final real inspeccionada: cinco indicadores y cuatro gráficos completos,
+  con las limitaciones visuales de T10. Guía, informes identificados y resultados en `docs/verification/T10.md`.
+- La CI de `14c6e3a` pasó cinco jobs, pero no verifica estas correcciones locales. El usuario
+  autoriza CP de la corrección en la misma rama; no incluye comentarios, solicitud de revisión,
+  cambio de tarjetas o merge. Pendientes: observar CI del nuevo SHA, revisión de compañeros,
+  Windows actual y explicación conjunta del equipo.

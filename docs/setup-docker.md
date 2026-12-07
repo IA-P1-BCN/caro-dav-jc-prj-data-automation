@@ -78,9 +78,11 @@ Integración de Compose coordinada con Juan Carlos por indicación del usuario.
   son los integrados por Juan Carlos en #23; `etl` conserva el diagnóstico T05.
   `.dockerignore` limita el contexto raíz a código
   y contrato: excluye datos, credenciales, entornos y artefactos.
-- `task output:prepare` usa root **solo para inicializar el directorio vacío** de salida para
-  UID/GID 10001, modo 0700. No recorre archivos ni cambia permisos de una salida existente.
-  Si hay datos con otro propietario/modo, falla: no usa `chmod 777` ni hace chown recursivo.
+- `task output:prepare` crea la raíz desde el host si falta y prueba operaciones temporales de
+  crear/escribir/renombrar/borrar **como UID/GID 10001**, también en `generaciones/` si existe.
+  Si la salida ya es accesible, la reutiliza sin cambiar propietarios ni modos. Si no lo es,
+  usa root **solo para inicializar una raíz vacía** como 10001:10001, modo 0700, y repite la prueba.
+  Si hay datos inaccesibles, falla sin cambiarlos: no usa `chmod 777` ni hace chown recursivo.
   La inicialización de una carpeta vacía cambia su propietario/modo; no se ejecuta sobre carpetas
   ajenas o de uso general. La publicación y el dashboard siguen siendo procesos sin root.
 - ETL recibe exclusivamente sus credenciales de lectura y usa `MYSQL_HOST=mysql`, puerto interno
@@ -96,7 +98,8 @@ Integración de Compose coordinada con Juan Carlos por indicación del usuario.
 ### Aislamiento de una revisión
 
 `OLIST_ENV_FILE` permite elegir un archivo privado diferente de `.env`; exportarlo al entorno antes
-de ejecutar Task (PowerShell: `$env:OLIST_ENV_FILE = "ruta/al/archivo"`). Task y Compose usan la misma
+de ejecutar Task (PowerShell: `$env:OLIST_ENV_FILE = "ruta/al/archivo"`) o pasar
+`task config OLIST_ENV_FILE="ruta/al/archivo"`. Task y Compose usan la misma
 fuente. `OLIST_DATA_ROOT` permite una carpeta con `DATASET`, `SHA256SUMS` y `raw/`; `OLIST_OUTPUT_DIR`,
 una salida exclusiva. Si no se indican, se conservan `./data` y `./output`. Un `COMPOSE_PROJECT_NAME`
 único y puertos libres aíslan servicios, red y volumen. No basta copiar el código Git para probar
@@ -105,6 +108,34 @@ el recorrido real: hacen falta los nueve originales verificados y almacenamiento
 Arnés reproducible y evidencia: [T10](verification/T10.md). Crea únicamente sus recursos UUID,
 no usa el proyecto global del equipo. Las pruebas Mac/Docker Desktop no acreditan Windows,
 Linux nativo, NFS/SMB ni durabilidad tras corte eléctrico.
+
+### Migrar desde #23 sin borrar una salida existente
+
+1. **Edita solo tu archivo privado:** conserva las contraseñas root/importador que ya usa tu
+   volumen y añade `MYSQL_ETL_USER=olist_reader` y una nueva `MYSQL_ETL_PASSWORD` de al menos
+   32 caracteres permitidos, distinta de las anteriores. No copies `.env.example` encima de tu
+   archivo ni restablezcas usuarios existentes. Las órdenes de inspección/parada de Compose
+   siguen admitiendo un archivo antiguo sin esos dos campos; publicar exige configurarlos.
+2. **Validación local:** `task env:check` detecta valores de ejemplo antes de descargar una imagen.
+   Con campos configurados, usa un contenedor para el resto de comprobaciones, sin conectar a MySQL.
+3. **Publica en tu entorno local:** `task etl:publish` puede crear la cuenta lectora y una generación
+   nueva. Primero comprueba acceso real como 10001; conserva la salida anterior si ya es accesible.
+   No cambia permisos de generaciones, elimina bloqueos ni repara carpetas con datos.
+4. **Si la salida antigua no es accesible:** no la muevas, borres ni cambies sus permisos mientras
+   pueda haber lectores/escritores. Como alternativa sin tocarla, elige una **carpeta nueva**:
+   Mac/Linux `export OLIST_OUTPUT_DIR="./output-t10"`; PowerShell
+   `$env:OLIST_OUTPUT_DIR = "./output-t10"`. Después `task etl:publish` y, solo si publica correctamente,
+   `task dashboard:up`. Ambos usan esa carpeta. Esto crea nueva salida y reconfigura el dashboard
+   local; la salida antigua queda intacta. Para volver a ella hay que verificar antes que sigue
+   siendo válida y accesible, seleccionar su ruta y acordar el reinicio; no se promete recuperación
+   automática ni se elimina la copia anterior.
+
+En **Linux nativo**, inicializar una carpeta vacía a 10001:10001/0700 puede impedir que el usuario
+del host la liste o borre sin privilegios, aunque se cree inicialmente desde el host. Es una
+consecuencia explícita del aislamiento: no se recomienda un `sudo` o cambio recursivo como arreglo.
+Revisar el almacenamiento y acordar su administración antes de usarlo con datos reales. Las pruebas
+sobre volumen Linux de Docker comprueban permisos POSIX dentro de su VM, no una instalación completa
+en un host Linux nativo. Windows requiere su repetición específica de montajes y comandos.
 
 ## Parar vs. destruir
 | Acción | Comando | Datos |
