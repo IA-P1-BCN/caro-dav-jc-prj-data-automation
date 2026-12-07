@@ -1,0 +1,30 @@
+# Standalone T05 commands until coordinated integration with the shared root Taskfile.
+version: '3'
+
+tasks:
+  test:
+    desc: "T05 standard-library tests; no network, driver, Olist or database"
+    cmds:
+      - '{{.PYTHON | default "python3"}} -B -m unittest discover -s tests -v'
+  build:
+    desc: "Build local T05 image; downloads Python image and pinned driver, no database"
+    cmds:
+      - docker build -t olist-etl:t05-local .
+  smoke:
+    desc: "Check the built image without network, real credentials or database"
+    cmds:
+      - '{{.PYTHON | default "python3"}} -B tests/check_container.py'
+  test:container:
+    desc: "Unit tests in local Linux image; no network, source read-only and temporary RAM files"
+    cmds:
+      - 'docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m -v "{{.ROOT_DIR}}:/review:ro" --entrypoint python olist-etl:t05-local -B -m unittest discover -s /review/tests -v'
+  integration:
+    desc: "Build and test against disposable synthetic MySQL; never shared Compose or Olist"
+    cmds:
+      - '{{.PYTHON | default "python3"}} -B tests/integration_mysql.py --project ..'
+  olist:integration:
+    desc: "Explicit real-Olist test in disposable MySQL; verified local CSVs only, never downloads data"
+    requires:
+      vars: [DATA_DIR]
+    cmds:
+      - '{{.PYTHON | default "python3"}} -B tests/olist_mysql.py --project .. --data-dir {{shellQuote .DATA_DIR}}'

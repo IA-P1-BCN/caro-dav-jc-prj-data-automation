@@ -1,0 +1,13 @@
+# T05 runtime; pinned standalone driver, no default transitive dependencies.
+# Reviewed PyPI metadata: 9.5.0 supports Python 3.12; optional extras are not installed.
+# Authoritative T05 runtime version/hashes; Docker installs this file with --require-hashes.
+# Shared dev/EDA profiles do not need this driver: host unit tests use a simulated connector.
+# SHA-256 from PyPI 9.5.0 metadata: CPython 3.12 Linux arm64/x86_64,
+# macOS arm64/x86_64, Windows amd64 and universal pure-Python wheel.
+mysql-connector-python==9.5.0 \
+    --hash=sha256:5ef7accbdf8b5f6ec60d2a1550654b7e27e63bf6f7b04020d5fb4191fb02bc4d \
+    --hash=sha256:a6e0a4a0274d15e3d4c892ab93f58f46431222117dba20608178dfb2cc4d5fd8 \
+    --hash=sha256:a72c2ef9d50b84f3c567c31b3bf30901af740686baa2a4abead5f202e0b7ea61 \
+    --hash=sha256:bd9ba5a946cfd3b3b2688a75135357e862834b0321ed936fd968049be290872b \
+    --hash=sha256:b6c69cb37600b7e22f476150034e2afbd53342a175e20aea887f8158fc5e3ff6 \
+    --hash=sha256:ace137b88eb6fdafa1e5b2e03ac76ce1b8b1844b3a4af1192a02ae7c1a45bdee

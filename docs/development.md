@@ -191,12 +191,16 @@ task python:test
 task python:manual  # genera fixtures positivas/de error para inspección visual; no usa Olist
 ```
 
-Ruff comprueba herramientas nuevas y `tests/python/`, sin imponer formato nuevo al código de
-otros bloques. pytest recoge `tests/python`, `docs/verification` y `dashboard/tests`; los tests
+Ruff comprueba herramientas nuevas, `tests/python/` y `etl/`, sin imponer formato nuevo al código de
+otros bloques. pytest recoge `tests/python`, `docs/verification`, `dashboard/tests` y `etl/tests`; los tests
 de T01 se conservan en su ubicación y se ejecutan también sus ejemplos. Las pruebas nuevas
 usan notebooks/repositorios/CSV ficticios en carpetas temporales propias. No necesitan Olist,
 MySQL, credenciales o descargas durante la ejecución. Crear commits sintéticos en fixtures no
 modifica la historia del repositorio del usuario.
+
+T05 mantiene el conector de MySQL exclusivamente en su imagen desde `etl/requirements.lock`;
+no se instala en el perfil común dev/EDA. Acuerdo de responsabilidades y comandos ETL en
+[etl/README.md](../etl/README.md#acuerdo-de-dependencias-y-controles-con-t02).
 
 Se mantienen `task lint` y `task test` originales para ShellCheck/Bats: ejecutan contenedores y
 pueden descargar imágenes locales. No se sustituyen silenciosamente por pruebas Python.
@@ -208,6 +212,12 @@ su cómputo es gratuito según la documentación de GitHub. No hay cachés persi
 subida de artefactos, runners de pago o despliegue. Si cambia la visibilidad/runner, revisar
 facturación antes de activar. No se afirma ejecución remota hasta observarla. ShellCheck/Bats siguen como controles
 locales existentes y no se anuncian como cubiertos por esta CI inicial.
+
+Ampliación T05 preparada, pendiente de publicación y observación remota: job Linux
+`ETL Docker / synthetic MySQL`, con build, unitarias sin red, smoke y MySQL efímero ficticio.
+Solo ese job de integración arranca su propia base; los jobs Python no requieren MySQL.
+No se ejecuta Compose ni se usan datos Olist/credenciales del equipo; no se suben imágenes o
+artefactos. Las imágenes/paquetes pueden descargarse y consumen tiempo de los runners estándar.
 
 ## OpenSpec
 

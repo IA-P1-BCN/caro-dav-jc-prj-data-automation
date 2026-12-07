@@ -16,10 +16,27 @@ const fromOpenSpec = createRequire(path.join(openspecRoot, 'package.json'));
 const crossSpawn = fromOpenSpec('cross-spawn');
 const installedSpawn = fromOpenSpec('cross-spawn/package.json');
 
+function assertReviewedSpawnVersion(version) {
+  const release = /^7\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
+  assert.ok(release, 'cross-spawn must be a stable release in the reviewed major 7');
+  const minor = Number(release[1]);
+  const patch = Number(release[2]);
+  assert.ok(minor > 1 || (minor === 1 && patch >= 2), 'cross-spawn must be >= 7.1.2');
+}
+
+test('version guard rejects releases below 7.1.2 and unreviewed major or prerelease versions', () => {
+  for (const version of ['7.0.6', '7.1.0', '7.1.1', '8.0.0', '7.1.2-rc.1', 'invalid']) {
+    assert.throws(() => assertReviewedSpawnVersion(version), assert.AssertionError, version);
+  }
+  for (const version of ['7.1.2', '7.1.10', '7.2.0', '7.10.0']) {
+    assertReviewedSpawnVersion(version);
+  }
+});
+
 test('reviewed override is installed and every locked cross-spawn is patched', () => {
   const expected = config.overrides['@fission-ai/openspec']['cross-spawn'];
   assert.equal(installedSpawn.version, expected);
-  assert.match(expected, /^7\.(?:[1-9]\d*)\.\d+$/);
+  assertReviewedSpawnVersion(expected);
   assert.equal(require(path.join(openspecRoot, 'package.json')).version,
     config.devDependencies['@fission-ai/openspec']);
   const entries = Object.entries(lock.packages).filter(([name]) => name.endsWith('/cross-spawn'));
