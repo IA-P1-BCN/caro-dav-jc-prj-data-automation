@@ -501,3 +501,87 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   credenciales e informes permanecen ignorados. No existe PR T10 y no se autoriza abrirla con CP;
   el push de esta rama por sí solo no activa el workflow actual. Revisión e integración quedan
   pendientes, sin cerrar #10 ni cambiar tarjetas, configuraciones o secretos.
+
+## 2026-12-07 · T09: recorrido completo con Olist real en Windows
+
+- Ejecutados los siete pasos de #9 en Windows 11 con Docker 29.10.1 y Compose v5.8.1, desde un
+  clon nuevo en una ruta con espacio. Dos llevan matiz: la publicación de T06 se lanza a mano,
+  porque Compose no tiene servicio para ella, y la pantalla se comprobó con el runtime de Streamlit
+  dentro del contenedor, sin capturas de navegador.
+- Aislamiento: en la máquina ya había un MySQL del proyecto con Olist importado, y reimportar ahí
+  habría exigido destruir ese volumen, que el paso 6 prohíbe. Todo el recorrido se hizo en un
+  proyecto Compose aparte (`olist-t09`, puertos 3307 y 8502, volumen propio); del entorno del
+  equipo solo se leyó. Al terminar se retiraron contenedores, red, volumen y clon.
+- Revisión verificada `49bd22f`. Mientras corría el recorrido, jcxk integró la PR #21 (merge
+  `126e9ca`, 10:45 UTC; las ejecuciones de la ETL son de las 10:57 y 10:58), y comprobado después
+  los dos árboles son idénticos: lo verificado es exactamente lo que `main` tiene hoy.
+- Resultado: dataset verificado (10,7 s), nueve tablas importadas (18,7 s) con los recuentos
+  canónicos, comprobaciones de T04 sin una sola diferencia, ETL dos veces (22,6 y 23,2 s) con los
+  mismos recuentos e importes y la primera generación intacta, y dashboard `healthy` sirviendo con
+  `output` en solo lectura.
+- **Lo que esto cierra de T08**: los cinco indicadores coinciden con consultas SQL independientes
+  sobre las tablas de origen, sin filtros y con la selección `SP` + compras de 2017, al céntimo y
+  a la unidad. 96.478 pedidos, 93.358 personas, 3,00 % repiten, 15.422.461,77 BRL y 6,77 % tardías
+  con 8 excluidas; y 17.071 / 16.555 / 2,87 % / 2.428.416,08 / 3,81 % en la selección.
+- Un fallo propio, registrado por si le pasa a alguien más: en Git Bash los argumentos que
+  empiezan por `/` se reescriben a rutas de Windows, así que el contenedor recibía
+  `--output-dir "C:/Program Files/Git/app/output"`. La ETL estaba bien; desde PowerShell publica a
+  la primera. Propuesta de frase para la guía de Docker, pendiente de acordar con Juan Carlos.
+- Huecos que solo se ven haciendo el recorrido, con responsable en la evidencia: Compose no tiene
+  servicio para publicar (hay que construir y lanzar la imagen de T06 a mano), `task demo` acaba
+  en los recuentos, el manifiesto publica `revision: null` porque el contenedor no ve `.git`, y
+  `.env.example` no documenta `COMPOSE_PROJECT_NAME`, que es lo que permite una revisión aislada.
+- No se corrigió código de nadie: los defectos los arregla quien tiene el bloque. No se tocó el
+  volumen ni el `.env` del equipo, ni se publicaron identificadores de pedido o de vendedor.
+- Revisión de jcxk sobre `df4fb59`: reprodujo las cinco cifras con SQL propio en Mac y señaló que
+  el paso 4 no era reproducible con lo escrito y que faltaba evidencia de los cuatro gráficos.
+  Las dos cosas estaban bien vistas, así que se repitió el recorrido entero en un entorno nuevo:
+  ahora la evidencia lleva las órdenes literales de la publicación y los cuatro gráficos
+  contrastados con SQL, serie a serie, sin filtros y con dos selecciones.
+- De esa segunda vuelta sale un fallo nuevo, anotado para David: una de cinco publicaciones se
+  bloqueó con «T04 source blocking checks failed», sin publicar nada y sin reproducirse después.
+  El mensaje culpa a los datos, que están bien.
+- Procedimiento, tiempos y tablas en `docs/verification/T09.md`.
+
+## 2026-12-07 · T03: `task demo` llega hasta el dashboard
+- Cierra tres huecos que T09 encontró en la parte de Compose: no había servicio para publicar,
+  `task demo` acababa en las comprobaciones de T04 y `.env.example` no documentaba
+  `DASHBOARD_HOST_PORT`, `ETL_TIMEOUT_SECONDS` ni `COMPOSE_PROJECT_NAME`.
+- Nuevo servicio `publisher` (perfil `etl`) sobre la imagen de T06, sin tocar su código, y tareas
+  `etl:build`, `etl:publish`, `dashboard:up` y `dashboard:stop`. `task demo` termina con el
+  dashboard leyendo la generación recién publicada. El servicio `etl` de diagnóstico de T05 se
+  mantiene.
+- `ETL_TIMEOUT_SECONDS` vale 120 por defecto en Compose (el código usa 10, insuficiente para Olist).
+- Comprobado en Mac (colima) con la base ya importada: `task demo` en 55 s, publicación de
+  96.478 / 110.197 / 100.756 filas, dashboard `healthy` en `127.0.0.1:8501` leyendo la generación
+  activa. Repetirlo publica otra generación y conserva la anterior.
+- `queries/README.md` deja escrito que nada puede ir detrás del `;` final y que las columnas de
+  `blocking.sql` y `reconcile.sql` son interfaz de T06.
+
+## 2026-12-07 · T10: reconciliación con #23 y preparación de PR
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode, incorpora main `a743a54` sobre
+  la rama T10 publicada en `4e0672a`. Conserva las secciones completas de ambas bitácoras y la
+  evidencia T09 de Carolay. Se mantienen `publisher`, `etl:publish`, diagnóstico T05 y comandos
+  de Juan Carlos; `etl:run` es solo alias, no una segunda implementación.
+- Contraste independiente ampliado a las series de los cuatro gráficos, ambos rankings y
+  meses sin pedidos. Seis regresiones ficticias prueban discrepancias específicas. Resultados:
+  250 tests Python, Ruff, 28 Bats, ShellCheck y 5 cambios OpenSpec correctos; tooling Node:
+  4 correctos y 1 omitido por ser exclusivo de Windows.
+- Recorrido ficticio final `cf41006e36734ea7a7cff653fba2e640` y real
+  `8e3a1584c9874aa99691ab483f971db2`: correctos, mismas huellas de fuentes, SQL/gráficos/filtros,
+  permisos exactos, repetición/reinicio y limpieza UUID comprobados. Datos reales y resultados
+  detallados en `docs/verification/T10.md`; evidencia privada ignorada, no publicada.
+- La primera captura mostraba solo carga: no era prueba visual. Se sustituye el método de
+  captura por espera explícita de indicadores/gráficos. El PNG final de Chrome se inspecciona:
+  contenido real renderizado; algunas etiquetas largas abreviadas. No se afirma prueba manual
+  de usabilidad ni otra resolución. No se cambia el dashboard de Carolay.
+- Declaración de autoría Olist/licencia CC BY-NC-SA 4.0 contrastada en la fuente Kaggle;
+  procedencia actualizada sin confundir licencia del dataset y código.
+- Pendientes: diferencias actuales de permisos/comandos en Windows, explicación conjunta,
+  revisión de compañeros e integración. Readiness Project incompleta; tarjeta #10 Todo sin
+  mutaciones. CI de main no valida este diff. Se prepara PR parcial con `Refs #10`.
+- El usuario autoriza commit, push y abrir PR a main con Juan Carlos y Carolay como revisores,
+  tras informar de historial remoto, notificaciones y ejecución de CI. Sin autorización de
+  merge, cierre de issue, tarjetas, secretos o configuración. La CI del SHA que se publique
+  se comprobará por separado; los resultados anteriores son locales con huellas verificadas.

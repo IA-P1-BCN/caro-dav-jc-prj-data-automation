@@ -23,13 +23,17 @@
 | 5. Importar las 9 tablas | `task db:import` | `docker compose --profile tools run --rm importer` |
 | 6. Ver recuentos (solo lectura) | `task db:counts` | `docker compose --profile tools run --rm --entrypoint bash importer /scripts/db-counts.sh` |
 | 7. Comprobar las consultas de T04 (solo lectura) | `task queries:check` | `docker compose --profile tools run --rm --entrypoint bash importer /scripts/queries.sh check` |
-| 8. Preparar lector, imágenes, salida vacía y publicar los CSV validados | `task etl:run` | Secuencia en `Taskfile.yml`; no usar el diagnóstico T05 como sustituto |
+| 8. Preparar lector, imágenes, salida vacía y publicar los CSV validados | `task etl:publish` | Secuencia única en `Taskfile.yml`; no usar el diagnóstico T05 como sustituto |
 | 9. Arrancar dashboard que lee la generación publicada | `task dashboard:up` | `docker compose --profile dashboard up -d --build --wait dashboard` |
 
 - `task demo` conserva/crea el archivo de entorno, comprueba los campos y hace los pasos 3–9.
   Antes hay que reemplazar las tres contraseñas de ejemplo. Se puede repetir: si las 9 tablas ya existen, se
   salta la importación (`SKIP_IF_IMPORTED=1`) en lugar de fallar. Una importación parcial sigue
   rechazándose.
+- Cada ejecución publica una generación nueva y conserva las anteriores. `task dashboard:stop`
+  detiene solo el dashboard; conserva MySQL y la salida. `etl:run` se conserva como alias de
+  `etl:publish`, no como otra implementación. Los tiempos dependen de equipo, caché y datos:
+  la observación de 55 s de #23 corresponde a colima con la base ya importada, no a una garantía.
 - `task setup` hace los pasos 1 y 3.
 - `task setup MODE=override` sustituye un `.env` existente. Antes guarda una copia en
   `.env.bak.<fecha>`, que también está en `.gitignore`.
@@ -70,7 +74,9 @@ Integración de Compose coordinada con Juan Carlos por indicación del usuario.
   una cuenta, y necesita la contraseña root solo dentro del servicio MySQL de ese proyecto.
 - `task etl:build` construye primero la base T05 desde su lock y después T06; ambas son locales,
   sin push de imágenes ni build contexts nombrados. Usa este comando antes de construir ETL
-  directamente con Compose en una máquina nueva. `.dockerignore` limita el contexto raíz a código
+  directamente con Compose en una máquina nueva. El servicio `publisher` y el comando `etl:publish`
+  son los integrados por Juan Carlos en #23; `etl` conserva el diagnóstico T05.
+  `.dockerignore` limita el contexto raíz a código
   y contrato: excluye datos, credenciales, entornos y artefactos.
 - `task output:prepare` usa root **solo para inicializar el directorio vacío** de salida para
   UID/GID 10001, modo 0700. No recorre archivos ni cambia permisos de una salida existente.

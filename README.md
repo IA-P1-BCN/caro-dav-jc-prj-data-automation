@@ -24,7 +24,8 @@ Los cuatro bloques están implementados. T10 conecta Compose al publicador valid
 su verificación integrada y las limitaciones vigentes están en [T10](docs/verification/T10.md).
 En Compose el dashboard exige datos publicados: no sustituye una salida ausente por demostraciones.
 Fuera de esa configuración, conserva la demostración ficticia identificada de T07.
-La evidencia Windows corresponde a T09; no se presume a partir de las pruebas de Mac o CI.
+La evidencia Windows entregada está en [T09](docs/verification/T09.md): verifica `49bd22f`,
+con publicación manual. No acredita todavía los ajustes posteriores de cuenta/permisos de T10.
 
 Las reglas de cada paso (columnas, claves, indicadores) están en la
 [especificación](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md).
@@ -60,11 +61,13 @@ en Internet. Paso a paso y solución de problemas: [docs/setup-docker.md](docs/s
 - [Preparación ETL (T05)](etl/README.md) y [verificación](docs/verification/T05.md)
 - [Exploración Olist (T11)](analysis/olist_eda.ipynb) y [reproducción y límites](docs/verification/T11.md)
 - [Origen del dataset](docs/data-provenance.md)
+- [Recorrido completo con Docker en Windows (T09)](docs/verification/T09.md): el
+  camino entero con Olist real, con tiempos y cifras contrastadas con SQL
 - [Entorno Python y notebooks](docs/development.md) y [comprobación T02](docs/verification/T02.md)
 - [Bitácora](docs/project-log.md) y [estado de automatización](docs/project-automation.md)
 - [Acuerdos del equipo](AGENTS.md) y [evidencias de verificación](docs/verification/)
-- [Verificación global en Mac (T10, en preparación)](docs/verification/T10.md): versión,
-  comprobaciones ejecutadas y bloqueos para completar el recorrido real.
+- [Verificación global en Mac (T10)](docs/verification/T10.md): versión,
+  comprobaciones ejecutadas y pendientes de aceptación de la entrega.
 
 Equipo: Juan Carlos ([@jcxk](https://github.com/jcxk)), Carolay ([@carovasq](https://github.com/carovasq))
 y David Lafuente ([@davidlafuentem](https://github.com/davidlafuentem)).

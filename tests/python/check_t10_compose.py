@@ -28,6 +28,7 @@ def localized(value, *, places=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data-dir', type=Path, help='Nine existing verified Olist CSVs; never modified')
+    parser.add_argument('--browser', type=Path, help='Optional installed Chrome executable; isolated headless screenshot')
     args = parser.parse_args()
     identity = uuid.uuid4().hex
     project = f'olist-t10-{identity}'
@@ -88,7 +89,7 @@ def main():
                 'b=resolve("/app/output");print(json.dumps({"generation":b.generation,'
                 '"files":b.manifest["archivos"],"totals":b.manifest["totales_brl"]}))')
         process = run([*compose, '--profile', 'etl', 'run', '--rm', '--no-deps', '--entrypoint',
-                       'python', 'etl', '-B', '-c', code], label='bundle')
+                       'python', 'publisher', '-B', '-c', code], label='bundle')
         return json.loads(process.stdout)
     report = {'status': 'failed', 'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT,
                                                                     text=True).strip(),
@@ -97,7 +98,8 @@ def main():
               'visual_browser_review': 'not_performed', 'windows_review': 'not_performed'}
     sources = ['compose.yaml', 'Taskfile.yml', '.dockerignore', 'scripts/configure-etl-reader.sh',
                'etl/publication/prepare_output.py', 'docs/verification/t10-reference.sql',
-               'tests/python/check_t10_compose.py', 'tests/python/probe_t10_dashboard.py']
+               'tests/python/check_t10_compose.py', 'tests/python/probe_t10_dashboard.py',
+               'tests/python/capture_t10_browser.py']
     report['sources_sha256'] = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in sources}
     attempted = False
     try:
@@ -107,9 +109,9 @@ def main():
                                        'config', '--format', 'json'], env=env, cwd=ROOT,
                                       capture_output=True, text=True, check=True)
         services = json.loads(configuration.stdout)['services']
-        assert 'MYSQL_ROOT_PASSWORD' not in services['etl']['environment']
-        assert services['etl']['environment']['MYSQL_USER'] == private['MYSQL_ETL_USER']
-        assert services['etl']['environment']['MYSQL_HOST'] == 'mysql'
+        assert 'MYSQL_ROOT_PASSWORD' not in services['publisher']['environment']
+        assert services['publisher']['environment']['MYSQL_USER'] == private['MYSQL_ETL_USER']
+        assert services['publisher']['environment']['MYSQL_HOST'] == 'mysql'
         assert services['dashboard']['environment'] == {'DASHBOARD_DATA_DIR': '/app/output'}
         report['runtime_credentials_whitelisted'] = True
         if args.data_dir:
@@ -119,9 +121,9 @@ def main():
             ddl = '\n'.join(path.read_text(encoding='utf-8') for path in sorted((ROOT / 'db/schema').glob('*.sql')))
             sql(ddl + '\n' + (ROOT / 'etl/tests/fixtures/mysql-seed.sql').read_text(encoding='utf-8'), admin=True)
             task('queries:check')
-            task('etl:run')
+            task('etl:publish')
         first = bundle()
-        task('etl:run')
+        task('etl:publish')
         second = bundle()
         assert first['generation'] != second['generation'] and first['files'] == second['files']
         permission_probe = '''import os,json
@@ -142,7 +144,7 @@ finally:
     c.close()
 '''
         denied = run([*compose, '--profile', 'etl', 'run', '--rm', '--no-deps', '--entrypoint',
-                      'python', 'etl', '-B', '-'], label='reader-write-denied', stdin=permission_probe)
+                      'python', 'publisher', '-B', '-'], label='reader-write-denied', stdin=permission_probe)
         report['reader'] = json.loads(denied.stdout)
         task('dashboard:up')
         reference_sql = (ROOT / 'docs/verification/t10-reference.sql').read_text(encoding='utf-8')
@@ -154,15 +156,20 @@ finally:
                                         ('january-2017-sp', '2017-01-01', '2017-01-31', 'SP')):
             values = [f"'{value}'" if value else 'NULL' for value in (start, end, state)]
             row = sql(f'SET @t10_start={values[0]}, @t10_end={values[1]}, @t10_state={values[2]};\n' + reference_sql).split('\t')
-            assert len(row) == 5
+            assert len(row) == 6
             metrics = {labels[i]: (('Sin datos' if row[0] == '0' or i != 3 else 'No disponible')
                                   if value == 'NULL' else localized(value, places=2 if i >= 2 else 0)
-                                  + (' %' if i in (2, 4) else '')) for i, value in enumerate(row)}
-            references.append({'label': name, 'start': start, 'end': end, 'state': state, 'metrics': metrics})
+                                  + (' %' if i in (2, 4) else '')) for i, value in enumerate(row[:5])}
+            references.append({'label': name, 'start': start, 'end': end, 'state': state,
+                               'metrics': metrics, 'graphs': json.loads(row[5])})
         probe = (ROOT / 'tests/python/probe_t10_dashboard.py').read_text(encoding='utf-8')
         result = run([*compose, 'exec', '-T', 'dashboard', 'python', '-B', '-'], label='dashboard-probe',
                      stdin=probe + '\nmain(' + repr(references) + ')\n')
         report['dashboard'] = json.loads(result.stdout)
+        if args.browser:
+            from capture_t10_browser import capture
+            report['browser_capture'] = capture(args.browser, artifacts, f'http://127.0.0.1:{dashboard_port}')
+            report['visual_browser_review'] = 'capture_pending_inspection'
         before_restart = sql('SELECT COUNT(*) FROM orders;')
         run([*compose, '--profile', 'dashboard', 'stop'], label='stop')
         run([*compose, '--profile', 'dashboard', 'up', '-d', '--wait', 'mysql', 'dashboard'], label='restart')
@@ -170,7 +177,7 @@ finally:
         assert bundle() == second
         if not args.data_dir:
             sql("UPDATE order_payments SET payment_value=-1 WHERE order_id='o1' AND payment_sequential=1;", admin=True)
-            failed = run([*compose, '--profile', 'etl', 'run', '--rm', '--no-deps', 'etl'],
+            failed = run([*compose, '--profile', 'etl', 'run', '--rm', '--no-deps', 'publisher'],
                          label='controlled-negative', check=False)
             assert failed.returncode != 0 and 'T04 source blocking checks failed' in failed.stderr
             assert bundle() == second

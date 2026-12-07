@@ -7,8 +7,12 @@ David Lafuente (@davidlafuentem), con asistencia de OpenCode.
 - [x] Preparar cuenta lectora, salida vacía y construcción/publicación/lectura explícitas.
 - [x] Probar recorrido Compose ficticio, SQL independiente, fallo explicado y conservación/reinicio.
 - [x] Completar recorrido real con Olist y huellas verificadas, repetido con rutas con espacios.
-- [ ] Revisar visualmente la pantalla y los cuatro gráficos en navegador.
-- [ ] Reunir evidencia Windows T09 de Carolay y acordar revisión común.
-- [ ] Contrastar licencia en origen y registrar explicación conjunta del equipo.
+- [x] Incorporar #23 conservando publisher, diagnóstico T05 y una sola secuencia etl:publish.
+- [x] Añadir contraste SQL de series y regresiones sensibles de los cuatro gráficos y ambos rankings.
+- [x] Inspeccionar captura real de Chrome con cinco indicadores y cuatro gráficos; límites registrados en T10.
+- [x] Reunir evidencia Windows T09 de Carolay, identificando revisión y límites de publicación manual.
+- [ ] Repetir en Windows las diferencias de cuenta/permisos/comandos introducidas por esta revisión T10.
+- [x] Contrastar autoría Olist y licencia CC BY-NC-SA 4.0 en la fuente oficial.
+- [ ] Registrar explicación conjunta del equipo con fecha real y participantes, sin presumir comprensión.
 - [ ] Acordar automatización/gestión temporal de tarjeta sin presumir permisos remotos.
 - [ ] Publicación autorizada, revisión por compañeros y comprobación posterior a integración.

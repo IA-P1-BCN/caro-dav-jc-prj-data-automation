@@ -3,6 +3,14 @@
 # Starting services never imports or deletes data: import is the explicit `task db:import`.
 name: olist
 
+x-etl-environment: &etl-environment
+  MYSQL_HOST: mysql
+  MYSQL_PORT: "3306"
+  MYSQL_DATABASE: ${MYSQL_DATABASE:-olist}
+  MYSQL_USER: ${MYSQL_ETL_USER:-olist_reader}
+  MYSQL_PASSWORD: ${MYSQL_ETL_PASSWORD:?Set MYSQL_ETL_PASSWORD in your private environment file}
+  ETL_TIMEOUT_SECONDS: ${ETL_TIMEOUT_SECONDS:-120}
+
 services:
   mysql:
     image: mysql:8.4.13            # LTS, pinned; multi-arch (Apple Silicon + x86_64)
@@ -55,26 +63,32 @@ services:
       - ./queries:/queries:ro
     entrypoint: ["bash", "/scripts/import-olist.sh"]
 
-  # One-off publication; task etl:build first builds the locked T05 base locally.
+  # T05 diagnostic kept separate from publication, as integrated in PR #23.
   etl:
     profiles: ["etl"]
-    build:
-      context: .
-      dockerfile: etl/publication/Dockerfile
-    environment:
-      MYSQL_HOST: mysql
-      MYSQL_PORT: "3306"
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-olist}
-      MYSQL_USER: ${MYSQL_ETL_USER:-olist_reader}
-      MYSQL_PASSWORD: ${MYSQL_ETL_PASSWORD:?Set MYSQL_ETL_PASSWORD in your private environment file}
-      ETL_TIMEOUT_SECONDS: ${ETL_TIMEOUT_SECONDS:-120}
-    command: ["--queries-dir", "/app/queries", "--output-dir", "/app/output"]
+    build: ./etl
+    environment: *etl-environment
     depends_on:
       mysql:
         condition: service_healthy
     volumes:
       - ${OLIST_OUTPUT_DIR:-./output}:/app/output
       - ./queries:/app/queries:ro
+
+  # Publishes one validated generation (T06) into ./output. Built by `task etl:build`
+  # (two local images, no registry); run with `task etl:publish`.
+  publisher:
+    profiles: ["etl"]
+    image: olist-etl:publish
+    pull_policy: never
+    environment: *etl-environment
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ${OLIST_OUTPUT_DIR:-./output}:/app/output
+      - ./queries:/app/queries:ro
+    command: ["--output-dir", "/app/output", "--queries-dir", "/app/queries"]
 
   dashboard:
     profiles: ["dashboard"]

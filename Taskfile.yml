@@ -27,7 +27,7 @@ tasks:
       - '{{.COMPOSE}} --profile tools run --rm -e SKIP_IF_IMPORTED=1 importer'
       - task: db:counts
       - task: queries:check
-      - task: etl:run
+      - task: etl:publish
       - task: dashboard:up
 
   # --- setup -------------------------------------------------------------
@@ -126,6 +126,34 @@ tasks:
     cmds:
       - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/queries.sh check'
 
+  # --- ETL and dashboard ---------------------------------------------------
+  etl:build:
+    desc: "Build the two local ETL images: T05 extraction base, then T06 publisher on top"
+    cmds:
+      - docker build -t olist-etl:t05-local ./etl
+      - docker build -t olist-etl:publish --build-arg EXTRACTION_IMAGE=olist-etl:t05-local -f etl/publication/Dockerfile .
+
+  etl:publish:
+    desc: "Start MySQL without import, prepare reader/image/output, then publish one validated CSV generation"
+    cmds:
+      - task: env:check
+      - task: db:up
+      - task: db:reader
+      - task: etl:build
+      - task: output:prepare
+      - '{{.COMPOSE}} --profile etl run --rm --no-deps publisher'
+
+  dashboard:up:
+    desc: "Build and start the dashboard (reads ./output read-only) on 127.0.0.1, port DASHBOARD_HOST_PORT (8501)"
+    cmds:
+      - '{{.COMPOSE}} --profile dashboard up -d --build --wait dashboard'
+      - '{{.COMPOSE}} --profile dashboard port dashboard 8501'
+
+  dashboard:stop:
+    desc: "Stop the dashboard container (keeps ./output and the MySQL volume)"
+    cmds:
+      - '{{.COMPOSE}} --profile dashboard stop dashboard'
+
   db:stop:
     desc: Stop the containers (data is kept in the volume)
     cmds:
@@ -141,31 +169,15 @@ tasks:
     cmds:
       - '{{.COMPOSE}} --profile tools run --rm --no-deps --entrypoint bash importer /scripts/configure-etl-reader.sh --check-only'
 
-  etl:build:
-    desc: "Build locked extraction base then publication image locally; no registry push"
-    cmds:
-      - docker build --tag olist-etl:t05-local etl
-      - '{{.COMPOSE}} --profile etl build etl'
-
   output:prepare:
     desc: "Initialize UID 10001 permissions ONLY on empty output; never recursively change existing data"
     cmds:
-      - '{{.COMPOSE}} --profile etl run --rm --no-deps --user 0:0 --entrypoint python etl -B -m etl.publication.prepare_output /app/output'
+      - '{{.COMPOSE}} --profile etl run --rm --no-deps --user 0:0 --entrypoint python publisher -B -m etl.publication.prepare_output /app/output'
 
   etl:run:
-    desc: "Start MySQL without import, prepare reader/image/output, then publish one validated CSV generation"
+    desc: "Compatibility alias for etl:publish; one authoritative publication sequence"
     cmds:
-      - task: env:check
-      - task: db:up
-      - task: db:reader
-      - task: etl:build
-      - task: output:prepare
-      - '{{.COMPOSE}} --profile etl run --rm --no-deps etl'
-
-  dashboard:up:
-    desc: "Build/start the local dashboard; reads published output only, no database credentials"
-    cmds:
-      - '{{.COMPOSE}} --profile dashboard up -d --build --wait dashboard'
+      - task: etl:publish
 
   db:destroy:
     desc: "DESTRUCTIVE: remove containers AND the MySQL volume (all imported data)"
