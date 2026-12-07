@@ -33,10 +33,12 @@ output/
 La carpeta raíz es la que indique `DASHBOARD_DATA_DIR`, y si no está,
 `output/`. A partir de ahí:
 
-1. **Con selector**, se lee la generación que nombre `actual.json`. El
-   selector se lee **una sola vez** por carga de la página: si el ETL activa
-   otra generación mientras se usan los filtros, esa sesión termina con la que
-   eligió al principio, y recargar pasa a la nueva.
+1. **Con selector**, se lee la generación que nombre `actual.json`, y esa
+   generación queda **fijada para la sesión**. Streamlit vuelve a ejecutar la
+   página entera en cada cambio de filtro, así que sin fijarla, mover una
+   fecha podría cambiar además los datos de base. Si el ETL activa otra, la
+   pantalla lo dice y ofrece un botón para pasar a ella: nadie cambia de datos
+   sin pedirlo. Si la fijada desaparece, se pasa a la activa.
 2. **Sin selector pero con tres CSV sueltos** en la raíz, se leen avisando de
    que no son una generación publicada: sin manifiesto no hay con qué
    comprobar los archivos. Sirve para revisar la interfaz, no para dar una
@@ -51,16 +53,19 @@ Antes de calcular nada se comprueba que lo leído es lo que el ETL validó:
 
 | Comprobación | Qué evita |
 | :--- | :--- |
-| El identificador del selector cumple el patrón acordado | Que un selector con `../..` lea archivos de fuera |
+| El selector es un archivo normal, con una sola clave, y su identificador cumple el patrón acordado | Que un selector con `../..` lea archivos de fuera, o que un enlace roto pase por «todavía no hay datos» |
 | El manifiesto es de esa generación y de la versión que este lector entiende | Interpretar campos que pueden significar otra cosa |
+| El manifiesto trae **todas** sus evidencias y bien tipadas: hash, bytes y filas de cada archivo, los tres totales y las advertencias | Que una evidencia ausente se salte su comprobación en silencio, que es lo contrario de validar |
 | El SHA-256 y el tamaño de cada CSV coinciden con el manifiesto | Mostrar una generación a medio escribir, una mezcla de dos o un archivo tocado a mano |
 | Las filas leídas y los importes sumados coinciden con los del manifiesto | Que una lectura que se deja filas por el camino pase callada |
 | Las reglas del contrato de datos: claves, tipos, población, referencias | Cifras falsas con una salida válida solo de aspecto |
 
 Nunca se lee una salida parcial, y con selector no se buscan CSV sueltos como
 sustituto: si la generación activa no se puede usar, se dice cuál es el
-problema. Si ya había una generación leída y válida, se sigue mostrando
-identificada como **anterior**, en vez de dejar la página en blanco.
+problema. Si ya había una generación **publicada** leída y válida, se sigue
+mostrando identificada como **anterior**, en vez de dejar la página en blanco.
+Lo que nunca se conserva así son las fixtures: no son una generación, y
+presentarlas como la anterior borraría el aviso de que son ficticias.
 
 Los importes del manifiesto los concilió el ETL contra consultas
 independientes del origen dentro de la misma instantánea, así que cuadrar con
@@ -213,6 +218,7 @@ portugués, que es como se llaman.
 | `tests/test_publicacion_t06.py` | Una generación publicada por el módulo real de T06, leída por el dashboard |
 | `tests/test_graficos.py` | Lo que dibujan los gráficos: el top diez, las marcas de cobertura y los huecos |
 | `tests/test_pantalla.py` | La página entera con el arnés de Streamlit, sin navegador |
+| `tests/test_revision_t08.py` | Un caso por punto de la revisión de jcxk sobre T08, para que ninguno vuelva |
 
 Los cálculos están separados de la interfaz a propósito: `metrics.py` recibe
 DataFrames y devuelve números, sin importar Streamlit. Por eso las pruebas se
@@ -224,27 +230,35 @@ ejecutan sin levantar el dashboard.
 pytest dashboard/tests -v
 ```
 
-O dentro del contenedor, montando el código encima, que es como se verifican
-sin instalar nada en la máquina:
+O dentro del contenedor, montando el repositorio encima, que es como se
+verifican sin instalar nada en la máquina:
 
 ```bash
-docker run --rm -v "$PWD/dashboard:/app/dashboard:ro" -w /app dashboard-olist \
+docker run --rm -v "$PWD:/app:ro" -w /app dashboard-olist \
   sh -c "pip install -q --user pytest && python -m pytest dashboard/tests -q -p no:cacheprovider"
 ```
+
+Se monta el repositorio entero, y no solo `dashboard/`: las pruebas del
+contrato leen los ejemplos de T01 de `docs/verification/` y la de publicación
+importa `etl/publication/store.py`. Montando solo la carpeta del dashboard, las
+primeras fallaban y la última se saltaba sin decir nada. Lo señaló jcxk al
+revisar T08.
 
 La imagen no lleva las pruebas: una imagen de ejecución no tiene por qué. Y
 corre como usuario `panel`, no como root, así que `-p no:cacheprovider` evita
 que pytest intente escribir su caché en `/app`.
 
-110 pruebas. Sin MySQL y sin Olist real: los datos son las fixtures y los
+131 pruebas. Sin MySQL y sin Olist real: los datos son las fixtures y los
 ejemplos ficticios de T01. Los valores esperados están calculados a mano en
 [`fixtures/README.md`](fixtures/README.md) y en
 [`docs/verification/t01_examples.json`](../docs/verification/t01_examples.json):
 ninguno lo produce la función que se está probando.
 
-Dos de los archivos necesitan algo más que pandas, y se saltan solos si no
-está: `test_publicacion_t06.py` importa el publicador de T06 —no lo modifica—
-y `test_pantalla.py` necesita Streamlit.
+Los archivos que necesitan Streamlit —`test_pantalla.py`, `test_graficos.py`
+y `test_revision_t08.py`— se saltan solos si no está, porque el perfil de EDA
+de T02 no lo instala. `test_publicacion_t06.py` **no** se salta: importa el
+publicador de T06 con un import normal, de modo que si cambia de sitio la
+prueba falle en vez de desaparecer.
 
 Las evidencias de la verificación —versiones, comandos y resultados reales,
 incluidos los que quedan pendientes— están en
@@ -266,9 +280,10 @@ descargado y las consultas de T04. Va en [#9](../../issues/9) (Windows) y
 [#10](../../issues/10) (Mac), y mientras no se haga, las cifras probadas son
 las de datos ficticios.
 
-Queda provisional una sola cosa, marcada en el código: la ruta de la salida y
-el sitio de las pruebas los cierra [#2](../../issues/2) (T02). Hoy son
-`output/` y `dashboard/tests/`.
+En las rutas ya no queda nada provisional: `output/` es la raíz de publicación
+del acuerdo de T06, y `dashboard/tests/` es lo que ejecuta el runner común de
+T02 (`tools/python_checks.py`). Lo que queda pendiente es el recorrido con
+Olist real de los dos párrafos de arriba.
 
 ---
 

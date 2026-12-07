@@ -49,8 +49,16 @@ def suma_exacta(valores) -> Decimal:
     —el error acumulado sobre 16 millones de BRL es del orden de 0,0001, muy
     por debajo del medio centavo que haría cambiar el redondeo—, pero eso hay
     que razonarlo. Así se ve.
+
+    `tablas.leer_tabla` guarda los importes en `Decimal`, así que lo normal es
+    que aquí no haya ningún `float`. El `str()` cubre lo que llega de otro
+    sitio —un literal de una prueba, por ejemplo— sin arrastrar el error de
+    representación: `Decimal(str(0.1))` es 0,1 exacto, y `Decimal(0.1)` no.
     """
-    centimos = sum(int(round(float(valor) * 100)) for valor in valores)
+    centimos = 0
+    for valor in valores:
+        exacto = valor if isinstance(valor, Decimal) else Decimal(str(valor))
+        centimos += int(exacto.scaleb(2).to_integral_value())
     return Decimal(centimos).scaleb(-2).quantize(Decimal("0.01"))
 
 

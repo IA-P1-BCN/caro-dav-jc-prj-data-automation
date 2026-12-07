@@ -7,9 +7,13 @@ de la caché, que vive en `data_loader.py`.
 Lo que añade T08 es leer la publicación **real** de T06 (#6) en vez de tres
 CSV sueltos, siguiendo el acuerdo de `docs/development.md#publicacion-csv`:
 
-  1. `actual.json` se lee **una sola vez** por carga. Lo que dice se fija ahí:
-     si el ETL activa otra generación mientras se está leyendo, esta carga
-     termina con la que eligió al principio.
+  1. `actual.json` se lee al empezar y la generación que nombre queda
+     **fijada para la sesión**. Streamlit vuelve a ejecutar la página en cada
+     cambio de filtro, así que fijarla es lo único que impide que mover una
+     fecha cambie además de generación sin que nadie lo pida. Si el ETL activa
+     otra, la pantalla lo dice y se pasa a ella cuando se pide (lo señaló jcxk
+     al revisar T08: antes el texto prometía esto y el código releía el
+     selector en cada interacción).
   2. Los tres CSV se leen de `generaciones/<id>/`, la carpeta que nombra el
      selector. No se buscan CSV sueltos como sustituto silencioso.
   3. El manifiesto de esa misma carpeta dice cuántas filas y qué hash tiene
@@ -76,7 +80,22 @@ def _numero_valido(texto: str, tipo: str, ubicacion: str):
         raise SalidaInvalida(
             "{}: «{}» no cumple el formato del contrato ({}). Redondearlo no "
             "es una correccion.".format(ubicacion, texto[:32], esperado))
-    return float(texto) if tipo == "dinero" else int(texto)
+    if tipo != "dinero":
+        return int(texto)
+    # El importe se guarda en `Decimal`, no en `float`. Lo pide
+    # `queries/README.md` -«el importe no pasa por float»- y lo exige T06
+    # («expected Decimal; float is not accepted», en
+    # `etl/publication/quality.py`). Con dos decimales la suma salia exacta de
+    # las dos maneras, pero el texto que se muestra y el CSV que se descarga
+    # no: un 150.0 donde el contrato pide 150.00 es un importe mal escrito.
+    valor = Decimal(texto)
+    if valor.is_signed() and valor == 0:
+        raise SalidaInvalida(
+            "{}: «{}» es un cero con signo. El ETL lo bloquea con la regla "
+            "«mayor o igual que cero» de `etl/publication/quality.py`, asi "
+            "que aqui tampoco se acepta: convertirlo a cero sin decirlo "
+            "taparia un error de calculo del origen.".format(ubicacion, texto))
+    return valor
 
 
 def _ubicacion(ruta: Path, posicion: int, columna: str) -> str:
@@ -295,6 +314,9 @@ class Origen:
     # Lo que la pantalla tiene que decir sobre este origen. Vacío cuando se
     # está leyendo una generación publicada: ahí no hay nada que advertir.
     aviso: str = ""
+    # El ETL ha activado otra generación, y esta sesión sigue con la que
+    # eligió. Vacío cuando lo que se lee es la activa.
+    nueva_disponible: str = ""
 
     @property
     def es_demo(self) -> bool:
@@ -355,6 +377,16 @@ def leer_selector(raiz: Path) -> str:
     """
     raiz = Path(raiz)
     ruta = raiz / config.ARCHIVO_SELECTOR
+    # Existe pero no es un archivo normal: un enlace -roto o no- o una
+    # carpeta. Antes caía en «no hay selector» y se pasaba a los CSV sueltos o
+    # a las fixtures, que es el sustituto silencioso que no debe ocurrir. T06
+    # hace la misma comprobación al publicar (`_plain`, en `store.py`).
+    if ruta.is_symlink() or (ruta.exists() and not ruta.is_file()):
+        raise SalidaInvalida(
+            "`{}` existe en `{}` pero no es un archivo normal.\n\nNo se lee "
+            "ni se sustituye por otra cosa: hay que revisar la publicación "
+            "del ETL (issue #6)."
+            .format(config.ARCHIVO_SELECTOR, raiz.as_posix()))
     if not ruta.is_file():
         raise SalidaNoDisponible(sin_generacion_valida(raiz))
     try:
@@ -365,16 +397,27 @@ def leer_selector(raiz: Path) -> str:
             "y no se buscan CSV sueltos como sustituto: eso podría mezclar dos "
             "ejecuciones.".format(config.ARCHIVO_SELECTOR, error)) from error
 
-    identificador = contenido.get("generacion") if isinstance(contenido, dict) \
-        else None
+    # Una sola clave, la acordada. Es lo que exige el publicador
+    # («Selector must contain only the generation identifier», en
+    # `etl/publication/store.py`): si alguien añadiera ahí un segundo campo con
+    # significado, este lector lo ignoraría y los dos lados dejarían de
+    # entender lo mismo por el mismo archivo.
+    if not isinstance(contenido, dict) or set(contenido) != {"generacion"}:
+        leido = (", ".join(sorted(map(str, contenido)))
+                 if isinstance(contenido, dict) else type(contenido).__name__)
+        raise SalidaInvalida(
+            "El selector `{}` no tiene la forma acordada.\n\nTiene que ser "
+            "un objeto JSON con una única clave, `generacion`. Leído: {}."
+            .format(config.ARCHIVO_SELECTOR, leido))
+
+    identificador = contenido["generacion"]
     if (not isinstance(identificador, str)
             or re.fullmatch(config.PATRON_GENERACION, identificador) is None):
         raise SalidaInvalida(
-            "El selector `{}` no nombra una generación válida.\n\nTiene que "
-            "ser un objeto JSON con la clave `generacion` y el nombre de una "
-            "carpeta de `{}/`: minúsculas, números, guion o guion bajo. No "
-            "admite rutas.".format(config.ARCHIVO_SELECTOR,
-                                   config.DIRECTORIO_GENERACIONES))
+            "El selector `{}` no nombra una generación válida.\n\n`generacion` "
+            "tiene que ser el nombre de una carpeta de `{}/`: minúsculas, "
+            "números, guion o guion bajo. No admite rutas."
+            .format(config.ARCHIVO_SELECTOR, config.DIRECTORIO_GENERACIONES))
     return identificador
 
 
@@ -456,7 +499,72 @@ def comprobar_manifiesto(manifiesto: dict | None, identificador: str,
             "escribir. El dashboard no lee una generación incompleta, porque "
             "mezclaría dos ejecuciones."
             .format(identificador, ", ".join(faltan)))
+
+    comprobar_evidencias(manifiesto, identificador)
     return manifiesto
+
+
+def _entero_no_negativo(valor) -> bool:
+    """Un entero de verdad: `True` es `int` en Python, pero no es un recuento."""
+    return type(valor) is int and valor >= 0
+
+
+def comprobar_evidencias(manifiesto: dict, identificador: str) -> None:
+    """Comprueba que el manifiesto trae **todas** las evidencias, bien tipadas.
+
+    Esto es fallar cerrado, y lo señaló jcxk al revisar T08: antes, si `bytes`
+    no era un entero o faltaba `totales_brl`, esa comprobación se saltaba en
+    silencio y la lectura seguía adelante. Un lector que valida tiene que
+    hacer lo contrario —si no puede comprobar, no muestra—, que es lo que hace
+    el publicador en `etl/publication/quality.py`.
+
+    T06 escribe siempre los tres campos de cada archivo, los tres totales y
+    las advertencias, así que exigirlos no rechaza ninguna publicación suya:
+    rechaza un manifiesto escrito por otra cosa.
+    """
+    for nombre, evidencia in sorted((manifiesto.get("archivos") or {}).items()):
+        if not isinstance(evidencia, dict):
+            raise SalidaInvalida(
+                "El manifiesto de `{}` no describe `{}` de la forma acordada."
+                .format(identificador, nombre))
+        digest = evidencia.get("sha256")
+        if (not isinstance(digest, str)
+                or re.fullmatch(r"[a-f0-9]{64}", digest) is None):
+            raise SalidaInvalida(
+                "El manifiesto de `{}` no trae el sha256 de `{}`.\n\nSin él no "
+                "hay con qué comprobar que el archivo es el que el ETL "
+                "validó, así que no se muestran cifras."
+                .format(identificador, nombre))
+        for campo in ("bytes", "filas"):
+            if not _entero_no_negativo(evidencia.get(campo)):
+                raise SalidaInvalida(
+                    "El manifiesto de `{}` no trae `{}` de `{}` como un "
+                    "entero.\n\nLeído: {!r}. Es una de las evidencias con las "
+                    "que se concilia lo leído; sin ella no se comprueba, y lo "
+                    "que no se puede comprobar no se muestra."
+                    .format(identificador, campo, nombre,
+                            evidencia.get(campo)))
+
+    totales = manifiesto.get("totales_brl")
+    faltan = ([] if isinstance(totales, dict)
+              else sorted(config.TOTALES_MANIFIESTO))
+    if isinstance(totales, dict):
+        faltan = sorted(set(config.TOTALES_MANIFIESTO) - set(totales))
+    if faltan:
+        raise SalidaInvalida(
+            "El manifiesto de `{}` no trae {} en `totales_brl`.\n\nSon los "
+            "importes que T06 ya concilió con el origen; sin ellos no se "
+            "puede comprobar que leer los CSV dé las mismas cifras."
+            .format(identificador, ", ".join("`{}`".format(campo)
+                                             for campo in faltan)))
+
+    if not isinstance(manifiesto.get("advertencias"), dict):
+        raise SalidaInvalida(
+            "El manifiesto de `{}` no trae las advertencias de calidad como "
+            "un objeto.\n\nT06 las escribe siempre, vacías si no hubo "
+            "ninguna. Leerlas mal haría desaparecer de la pantalla avisos que "
+            "el ETL sí dio."
+            .format(identificador))
 
 
 def comprobar_archivos(directorio: Path, manifiesto: dict) -> None:
@@ -485,8 +593,10 @@ def comprobar_archivos(directorio: Path, manifiesto: dict) -> None:
                 "el ETL validó: puede ser una generación a medio escribir o un "
                 "archivo modificado después. No se muestran cifras."
                 .format(nombre, str(esperado)[:12], medido[:12]))
-        tamano = evidencia.get("bytes")
-        if isinstance(tamano, int) and ruta.stat().st_size != tamano:
+        # `comprobar_manifiesto` ya ha exigido que `bytes` sea un entero,
+        # así que aquí se compara siempre; no hay rama que se salte.
+        tamano = evidencia["bytes"]
+        if ruta.stat().st_size != tamano:
             raise SalidaInvalida(
                 "`{}` mide {} bytes y el manifiesto dice {}."
                 .format(nombre, ruta.stat().st_size, tamano))
@@ -509,38 +619,66 @@ def conciliar_con_manifiesto(tablas: dict[str, pd.DataFrame],
     """
     bloqueos: dict[str, int] = {}
 
+    # Los campos existen y están bien tipados: `comprobar_manifiesto` lo ha
+    # exigido antes de leer una sola fila. Aquí ya no hay ramas que se salten.
     for clave, nombre in config.ARCHIVOS.items():
-        esperadas = manifiesto.get("archivos", {}).get(nombre, {}).get("filas")
-        if isinstance(esperadas, int) and len(tablas[clave]) != esperadas:
+        esperadas = manifiesto["archivos"][nombre]["filas"]
+        if len(tablas[clave]) != esperadas:
             bloqueos["filas_distintas_" + clave] = abs(
                 len(tablas[clave]) - esperadas)
 
-    totales = manifiesto.get("totales_brl")
-    if isinstance(totales, dict):
-        for campo, (clave, columna) in config.TOTALES_MANIFIESTO.items():
-            if campo not in totales:
-                continue
-            registrado = totales[campo]
-            tabla = tablas[clave]
-            # `None` significa tabla vacía: no hay importes que sumar.
-            if registrado is None:
-                if not tabla.empty:
-                    bloqueos["importe_distinto_" + campo] = len(tabla)
-                continue
-            try:
-                esperado = Decimal(str(registrado))
-            except ArithmeticError:
-                bloqueos["importe_ilegible_" + campo] = 1
-                continue
-            leido = (suma_exacta(tabla[columna]) if not tabla.empty
-                     else Decimal("0.00"))
-            if leido != esperado:
-                bloqueos["importe_distinto_" + campo] = 1
+    totales = manifiesto["totales_brl"]
+    for campo, (clave, columna) in config.TOTALES_MANIFIESTO.items():
+        registrado = totales[campo]
+        tabla = tablas[clave]
+        # `None` significa tabla vacía: no hay importes que sumar.
+        if registrado is None:
+            if not tabla.empty:
+                bloqueos["importe_distinto_" + campo] = len(tabla)
+            continue
+        try:
+            esperado = Decimal(str(registrado))
+        except ArithmeticError:
+            bloqueos["importe_ilegible_" + campo] = 1
+            continue
+        leido = (suma_exacta(tabla[columna]) if not tabla.empty
+                 else Decimal("0.00"))
+        if leido != esperado:
+            bloqueos["importe_distinto_" + campo] = 1
     return bloqueos
 
 
-def seleccionar_origen() -> Origen:
-    """Elige y fija de dónde se lee, una sola vez por carga del dashboard.
+def _origen_de_generacion(raiz: Path, identificador: str,
+                          nueva: str = "") -> Origen:
+    """Comprueba una generación publicada y la devuelve como origen."""
+    carpeta = raiz / config.DIRECTORIO_GENERACIONES / identificador
+    if carpeta.is_symlink() or not carpeta.is_dir():
+        raise SalidaInvalida(
+            "La generación `{}` no está en `{}` como una carpeta.\n\nNo se "
+            "leen otros archivos en su lugar: hay que revisar la publicación "
+            "del ETL (issue #6)."
+            .format(identificador, carpeta.as_posix()))
+    # Solo el manifiesto, que es un JSON pequeño. Los hashes de los CSV los
+    # comprueba `leer_salida`, que pasa por la caché: hacerlo aquí volvería a
+    # leer los tres archivos enteros -unos 25 MB con Olist- en cada cambio de
+    # filtro, porque Streamlit vuelve a ejecutar la página entera.
+    manifiesto = comprobar_manifiesto(leer_manifiesto(carpeta),
+                                      identificador, carpeta)
+    return Origen(directorio=carpeta,
+                  identidad="generacion:" + identificador,
+                  modo="generacion", raiz=raiz,
+                  generacion=identificador, manifiesto=manifiesto,
+                  nueva_disponible=nueva)
+
+
+def seleccionar_origen(fijada: str | None = None) -> Origen:
+    """Elige de dónde se lee. `fijada` es la generación que ya usa la sesión.
+
+    Mientras la generación fijada se pueda seguir usando, se usa, aunque el
+    ETL haya activado otra: lo contrario sería cambiar de datos a mitad de una
+    consulta, y quien mira no tiene por qué notarlo. La generación nueva se
+    anuncia en `nueva_disponible` para que la pantalla la ofrezca. Si la
+    fijada ya no está —el ETL la ha retirado—, se pasa a la activa.
 
     Orden:
 
@@ -561,21 +699,16 @@ def seleccionar_origen() -> Origen:
     raiz = raiz_de_publicacion()
     configurada = bool(os.environ.get(config.VARIABLE_ENTORNO_DATOS))
 
-    if (raiz / config.ARCHIVO_SELECTOR).is_file():
-        identificador = leer_selector(raiz)
-        carpeta = raiz / config.DIRECTORIO_GENERACIONES / identificador
-        if carpeta.is_symlink() or not carpeta.is_dir():
-            raise SalidaInvalida(
-                "El selector señala la generación `{}`, y `{}` no es una "
-                "carpeta.\n\nNo se leen otros archivos en su lugar: hay que "
-                "revisar la publicación del ETL (issue #6)."
-                .format(identificador, carpeta.as_posix()))
-        manifiesto = comprobar_manifiesto(leer_manifiesto(carpeta),
-                                          identificador, carpeta)
-        return Origen(directorio=carpeta,
-                      identidad="generacion:" + identificador,
-                      modo="generacion", raiz=raiz,
-                      generacion=identificador, manifiesto=manifiesto)
+    # `lexists`, no `is_file`: un selector que existe y no es un archivo
+    # normal tiene que dar error, no caer en el camino de los CSV sueltos.
+    if os.path.lexists(raiz / config.ARCHIVO_SELECTOR):
+        activa = leer_selector(raiz)
+        if fijada and fijada != activa:
+            try:
+                return _origen_de_generacion(raiz, fijada, nueva=activa)
+            except SalidaNoDisponible:
+                pass        # la fijada ya no se puede usar: se sigue con la activa
+        return _origen_de_generacion(raiz, activa)
 
     if salida_iniciada(raiz):
         huella = huella_contenido(raiz)
@@ -679,9 +812,10 @@ def leer_salida(directorio: Path, modo: str = "generacion") -> dict:
             "veces, y un pago sin pedido sumaría un importe que no pertenece "
             "a la selección.".format(carpeta, detalle))
 
-    advertencias_etl = manifiesto.get("advertencias")
-    if isinstance(advertencias_etl, dict):
-        avisos.update(advertencias_etl)
+    if manifiesto:
+        # Comprobadas al abrir el manifiesto; si no fueran un objeto, la
+        # lectura ya habría parado en vez de perderlas por el camino.
+        avisos.update(manifiesto["advertencias"])
 
     return {
         "tablas": tres,

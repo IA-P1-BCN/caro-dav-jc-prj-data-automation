@@ -401,3 +401,36 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   `AGENTS.md` pide una entrada en «Cambios por PR» del README, sección que ya no existe tras la
   reestructuración de T02. Los dos textos son tuyos; se señalan en la PR en vez de editarlos.
 - Evidencias, con lo ejecutado y lo pendiente paso a paso, en `docs/verification/T08.md`.
+
+## 2026-12-07 · T08: respuesta a la revisión de jcxk
+
+- Revisó `941701d` como comentario, sin aprobar ni pedir cambios, avisando de que no era revisor
+  asignado. Comprobó indicadores, filtros, grano y nombres del manifiesto, y dejó claro que
+  ninguno de sus puntos daba cifras erróneas con una publicación correcta de T06. Aun así,
+  cuatro eran defectos reales. Los nueve están corregidos.
+- Defectos reales: las fixtures podían volver como «generación anterior» perdiendo el aviso de
+  datos ficticios; faltando `bytes`, `filas` o `totales_brl`, la comprobación se saltaba en vez
+  de bloquear; la generación no quedaba fijada aunque el README y la evidencia lo prometían
+  —Streamlit relee la página en cada filtro—; y el importe pasaba por `float`, con `-0.00`
+  aceptado donde T06 lo bloquea.
+- Lo corregido se construyó al revés de lo habitual: primero la prueba que reproduce, después el
+  arreglo. De los 21 casos nuevos, 19 fallan si se quita el arreglo; se comprobó quitando los
+  tres archivos corregidos y volviéndolos a poner. Los otros dos se conservan diciendo lo que
+  son: uno cubre un paso que la evidencia daba por probado sin prueba, y el otro fija una regla
+  que se cumplía por casualidad. No se presenta como reproducción lo que no lo es.
+- Decisión de alcance: fijar la generación cambia el comportamiento que T07 daba por bueno, así
+  que ahora la pantalla anuncia la generación nueva y ofrece un botón, en vez de cambiar de datos
+  a mitad de una consulta. La comprobación de hashes **no** se hace en cada interacción: serían
+  25 MB releídos por clic con Olist real, y la caché ya los comprueba al leer.
+- Aviso honesto sobre el punto del `Decimal`: ninguna cifra publicada cambia, porque la suma ya
+  se hacía en céntimos enteros. Lo que cambia es que la regla se cumple por construcción y que
+  el importe se escribe con dos decimales en la tabla y en el CSV descargado.
+- Resultados: **131 pruebas del dashboard y 238 del repositorio**, con Ruff correcto. El comando
+  Docker del README montaba solo `dashboard/`, así que las pruebas del contrato fallaban y la de
+  publicación se saltaba en silencio por `importorskip`; ahora monta el repositorio y el import
+  es normal.
+- Pendiente igual que antes: el recorrido con Olist real sobre Docker y el contraste con SQL
+  (#9 y #10). Las cifras comprobadas siguen siendo de datos ficticios, y la revisión no movió
+  ninguna de las siete de T01.
+- Respuesta punto por punto en `docs/verification/T08.md`. No se publican comentarios ni se
+  cierra #8 sin autorización.

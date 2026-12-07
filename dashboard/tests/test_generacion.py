@@ -203,7 +203,7 @@ def test_un_selector_que_senala_una_carpeta_que_no_existe(monkeypatch):
         mensaje = error_de(raiz, monkeypatch, tablas.SalidaInvalida)
 
     assert "ejecucion-002" in mensaje
-    assert "no es una carpeta" in mensaje
+    assert "como una carpeta" in mensaje
 
 
 # ---------------------------------------------------------------------------

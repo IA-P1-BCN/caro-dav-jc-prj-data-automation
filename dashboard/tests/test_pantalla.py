@@ -110,9 +110,13 @@ def test_sin_generacion_la_pagina_lo_dice_y_ensena_la_demostracion(monkeypatch):
 def test_una_generacion_nueva_que_falla_conserva_la_anterior(monkeypatch):
     """Lo acordado con T06: se identifica como anterior, no se vacía la página.
 
-    La segunda carga encuentra el selector señalando una carpeta que no
-    existe. En vez de quedarse sin nada, sigue mostrando las cifras de la
-    generación que ya había leído, y dice que son las de antes.
+    Con la generación fijada por sesión, esto tiene dos pasos, y los dos
+    importan:
+
+      1. El ETL activa otra generación. La sesión sigue con la suya y lo dice,
+         porque cambiar de datos a mitad de una consulta sería peor.
+      2. Se pide la nueva, y resulta que no se puede usar. Entonces sí se
+         enseña el motivo y se conservan las cifras de la anterior, nombrada.
     """
     with tempfile.TemporaryDirectory() as temporal:
         raiz = pathlib.Path(temporal) / "output"
@@ -123,9 +127,18 @@ def test_una_generacion_nueva_que_falla_conserva_la_anterior(monkeypatch):
         prueba.run()
         assert indicadores(prueba) == ESPERADAS
 
-        # El ETL activa una generación que no se puede usar.
+        # 1. El ETL activa una generación que no se puede usar.
         ayudas.activar_generacion(raiz, "ejecucion-002")
         prueba.run()
+
+        assert not prueba.exception
+        escrito = textos(prueba)
+        assert "ha activado otra generación" in escrito
+        assert "ejecucion-002" in escrito        # la que el ETL ha activado
+        assert indicadores(prueba) == ESPERADAS  # las cifras no se han movido
+
+        # 2. Se pide la nueva: no se puede leer, y se dice.
+        prueba.button[0].click().run()
 
     assert not prueba.exception
     escrito = textos(prueba)

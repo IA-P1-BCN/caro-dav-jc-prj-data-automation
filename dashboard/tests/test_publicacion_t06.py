@@ -24,18 +24,18 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-import pytest
-
 import ayudas
 import config
 import tablas
 from test_contrato_t01 import esperado_de, medir
 
-publicacion = pytest.importorskip(
-    "etl.publication.store",
-    reason="la publicación de T06 no está disponible en este entorno")
-calidad = pytest.importorskip("etl.publication.quality")
-contrato = pytest.importorskip("etl.publication.contract")
+# Import normal, no `importorskip`. Lo señaló jcxk al revisar T08: `etl/` está
+# siempre en este repositorio, así que si el módulo cambia de sitio o de
+# nombre, esta prueba tiene que fallar y no saltarse en silencio, que es
+# precisamente lo que venía a evitar.
+from etl.publication import contract as contrato
+from etl.publication import quality as calidad
+from etl.publication import store as publicacion
 
 
 @dataclass

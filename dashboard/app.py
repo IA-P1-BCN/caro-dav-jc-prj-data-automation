@@ -93,6 +93,14 @@ def formato_fecha_datos(texto: str | None) -> str:
     marca = pd.to_datetime(texto, errors="coerce")
     if pd.isna(marca):
         return str(texto)
+    if marca.tzinfo is not None:
+        # T06 escribe la fecha en UTC (`datetime.now(timezone.utc)`). Decirlo
+        # importa: con una publicación de madrugada, la hora local de quien
+        # mira puede caer en otro día, y la frescura del dato se lee mal.
+        return "{} UTC".format(marca.tz_convert("UTC")
+                               .strftime(config.FORMATO_FECHA_HORA_PY))
+    # Sin zona: no viene del manifiesto, sino de la fecha del archivo, que es
+    # hora local de la máquina. No se etiqueta como UTC lo que no lo es.
     return marca.strftime(config.FORMATO_FECHA_HORA_PY)
 
 
@@ -143,11 +151,23 @@ def trazabilidad(manifiesto: dict) -> list[tuple[str, str]]:
     if contrato:
         pares.append(("Contrato de datos (T01)", "versión {} · `{}…`".format(
             contrato.get("version", "?"), str(contrato.get("sha256"))[:12])))
-    if codigo.get("revision"):
+    if codigo:
+        # La revisión puede faltar legítimamente: el ETL en un contenedor sin
+        # `.git` publica `revision: null` y sí deja los hashes de su código.
+        # Antes desaparecía toda la fila, y con ella la única pista de qué
+        # código generó los datos.
+        revision = codigo.get("revision")
+        detalle = ["`{}…`".format(str(revision)[:12]) if revision
+                   else "sin revisión de Git en esa ejecución"]
         cambios = codigo.get("cambios_locales")
-        pares.append(("Código del ETL", "`{}…`{}".format(
-            str(codigo["revision"])[:12],
-            " · con cambios locales sin publicar" if cambios else "")))
+        if cambios:
+            detalle.append("con cambios locales sin publicar")
+        elif cambios is None:
+            detalle.append("cambios locales desconocidos")
+        archivos = codigo.get("archivos_sha256")
+        if isinstance(archivos, dict) and archivos:
+            detalle.append("{} archivo(s) con hash".format(len(archivos)))
+        pares.append(("Código del ETL", " · ".join(detalle)))
     if filas:
         pares.append(("Filas por archivo", " · ".join(
             "{}: {}".format(nombre, formato_entero(cuantas))
@@ -177,10 +197,15 @@ def trazabilidad(manifiesto: dict) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------
 
 RECUERDO = "ultima_generacion_valida"
+# La generación que esta sesión fijó al empezar. Streamlit vuelve a ejecutar
+# la página entera en cada cambio de filtro, así que sin esto una publicación
+# nueva del ETL cambiaría los datos a mitad de una consulta: se movería una
+# fecha y cambiarían además las cifras de base, sin que nadie lo pidiera.
+FIJADA = "generacion_fijada"
 
 
 def cargar_con_respaldo():
-    """Lee la generación activa; si no se puede, conserva la anterior.
+    """Lee la generación de esta sesión; si no se puede, conserva la anterior.
 
     Devuelve `(salida, aviso, problema)`. El `aviso` es lo que hay que decir
     sobre este origen: vacío con una generación publicada, y un texto cuando
@@ -193,25 +218,42 @@ def cargar_con_respaldo():
     porque una publicación nueva salió mal sería peor que seguir mostrando
     cifras ciertas, mientras se diga de cuándo son.
     """
+    fijada = st.session_state.get(FIJADA)
     try:
-        origen = tablas.seleccionar_origen()
+        origen = tablas.seleccionar_origen(fijada=fijada)
         salida = cargar_salida(str(origen.directorio), origen.identidad,
                                origen.modo)
     except SalidaNoDisponible as error:
+        # La generación que esta sesión tenía fijada ya no sirve: puede que el
+        # ETL la haya retirado, o que sus archivos ya no cuadren con el
+        # manifiesto. Se suelta la fijación y se prueba con la activa antes de
+        # dar por perdida la pantalla.
+        if fijada:
+            st.session_state.pop(FIJADA, None)
+            try:
+                return cargar_con_respaldo()
+            except SalidaNoDisponible:
+                pass
         recordada = st.session_state.get(RECUERDO)
         if recordada:
             try:
-                return cargar_salida(*recordada), "", error
+                return cargar_salida(*recordada), "", error, ""
             except SalidaNoDisponible:
                 pass          # la anterior tampoco se puede leer ya
         raise
-    st.session_state[RECUERDO] = (str(origen.directorio), origen.identidad,
-                                  origen.modo)
-    return salida, origen.aviso, None
+    if origen.es_publicada:
+        # Solo se recuerda y se fija una generación publicada. Lo señaló jcxk
+        # al revisar T08: recordando también las fixtures, una generación que
+        # fallara después volvía a ellas con el cartel de «generación
+        # anterior» y sin el aviso de datos ficticios.
+        st.session_state[FIJADA] = origen.generacion
+        st.session_state[RECUERDO] = (str(origen.directorio),
+                                      origen.identidad, origen.modo)
+    return salida, origen.aviso, None, origen.nueva_disponible
 
 
 try:
-    salida, aviso, problema = cargar_con_respaldo()
+    salida, aviso, problema, nueva_generacion = cargar_con_respaldo()
 except SalidaNoDisponible as error:
     st.title("Olist · pedidos entregados")
     st.error("**No hay datos que mostrar.**\n\n{}".format(error))
@@ -263,6 +305,21 @@ if aviso:
     # Lo escribe `tablas.seleccionar_origen`, que es donde se sabe por qué se
     # está leyendo esta carpeta y no otra.
     st.warning(aviso, icon="⚠️")
+
+if nueva_generacion:
+    # No se cambia de generación por nuestra cuenta: las cifras de la pantalla
+    # dejarían de ser las que se estaban mirando. Se dice y se ofrece.
+    st.info(
+        "**El ETL ha activado otra generación:** `{nueva}`. Esta sesión sigue "
+        "con `{actual}` para que las cifras no cambien a mitad de una "
+        "consulta. La nueva no se ha leído todavía, así que de momento no se "
+        "sabe si se puede usar.".format(nueva=nueva_generacion,
+                                        actual=generacion or "la anterior"),
+        icon="ℹ️",
+    )
+    if st.button("Pasar a la generación `{}`".format(nueva_generacion)):
+        st.session_state.pop(FIJADA, None)
+        st.rerun()
 
 if salida.advertencias:
     with st.expander("Advertencias de calidad de la salida ({})"
@@ -333,9 +390,9 @@ st.sidebar.caption(
 st.sidebar.caption("Carpeta: `{}`".format(Path(salida.directorio).as_posix()))
 if salida.es_publicada:
     st.sidebar.caption(
-        "El selector de generación se lee al cargar la página. Si el ETL "
-        "activa otra mientras se usan los filtros, esta sesión termina con la "
-        "que eligió al principio: recargar la página pasa a la nueva."
+        "Esta generación queda fijada mientras dure la sesión, para que "
+        "mover un filtro no cambie además los datos de base. Si el ETL activa "
+        "otra, se avisa arriba con un botón para pasar a ella."
     )
 
 
@@ -518,10 +575,18 @@ with st.expander("Tabla completa · {} fila(s)".format(len(ranking))):
                      .rename(columns={"etiqueta": "Categoría",
                                       "grupo": "Categoría original",
                                       "importe": columna_importe}))
-        st.dataframe(tabla, use_container_width=True, hide_index=True)
+        # El importe se escribe con dos decimales, en la pantalla y en el CSV.
+        # Lo senalo jcxk al revisar T08: la suma era exacta, pero se mostraba
+        # el float tal cual, y un 150.0 donde el contrato pide 150.00 es un
+        # importe mal escrito. Se guarda como texto para que el CSV
+        # descargado lleve la misma cifra que se ve.
+        descarga = tabla.copy()
+        descarga[columna_importe] = [
+            "{:.2f}".format(valor) for valor in descarga[columna_importe]]
+        st.dataframe(descarga, use_container_width=True, hide_index=True)
         st.download_button(
             "Descargar en CSV",
-            data=tabla.to_csv(index=False).encode("utf-8"),
+            data=descarga.to_csv(index=False).encode("utf-8"),
             file_name="ranking_{}.csv".format(dimension),
             mime="text/csv",
         )
