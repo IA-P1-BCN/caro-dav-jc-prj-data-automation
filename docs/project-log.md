@@ -367,3 +367,37 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   rama existente de PR #20. Se prepara el commit de integración local y correcciones y push normal,
   sin reescritura de historia; se observarán los cinco jobs del nuevo SHA. No se autoriza modificar
   la PR, publicar comentarios, cerrar #6, hacer merge ni cambiar tarjetas/configuración.
+
+## 2026-12-07 · T08: el dashboard lee la publicación real de T06
+
+- Objetivo: conectar el dashboard a la publicación de T06 y completar lo que T01 pide mostrar.
+  Base `0f0c524`, rama `feat/8-real-generation-indicators`. No se tocan SQL de Juan Carlos,
+  extracción ni publicación de David, Compose ni el dataset.
+- Lector nuevo: `actual.json` se lee una vez por carga; los CSV salen de `generaciones/<id>/`;
+  el manifiesto identifica la generación y sus hashes, tamaños y filas se comprueban antes de
+  calcular. Con selector no se buscan CSV sueltos como sustituto. Si la generación activa falla y
+  ya había una leída y válida, se sigue mostrando identificada como anterior.
+- Conciliación: las sumas del dashboard se comparan con `totales_brl` del manifiesto, que T06 ya
+  contrastó con consultas independientes del origen. Si no cuadran, no se muestran cifras: un hash
+  correcto no garantiza que leer el archivo dé las mismas sumas.
+- Cobertura que faltaba: estados con pedidos sin registro de pago se marcan en el gráfico y los
+  que no tienen ninguno se nombran aparte, porque su importe es «No disponible» y no cero; los
+  meses que la selección o los datos no cubren enteros salen con el punto hueco. Un periodo con el
+  inicio posterior al fin es un error explicado, no cero pedidos.
+- Decisión sobre la demostración: sin selector se siguen viendo las fixtures —criterio de T07—,
+  pero el aviso empieza por el literal «No hay datos válidos disponibles» que acordamos con T06.
+  Si la carpeta la fija `DASHBOARD_DATA_DIR`, no se pasa a la demostración: se da el error.
+- Referencias usadas, ninguna propia: los siete casos de aceptación de T01 y el manifiesto de T06.
+  Una prueba publica con `etl/publication/store.py` —sin modificarlo— y lee esa carpeta con el
+  dashboard, así que el formato del manifiesto se comprueba contra el módulo real, no supuesto.
+- Pruebas: **110 del dashboard y 217 del repositorio**, con Ruff correcto; `dashboard` entra en el
+  lint compartido. Nuevas: protocolo de generación, casos de T01, publicación conjunta con T06,
+  lo que dibujan los gráficos y la página entera con el arnés de Streamlit, que en T07 no tenía
+  ninguna prueba automática.
+- Pendiente y no afirmado: no se ha ejecutado el recorrido con Olist real. Publicar desde MySQL y
+  contrastar un intervalo y un estado con SQL necesita Docker, el dataset y la base importada; va
+  en #9 y #10. Las cifras comprobadas son de datos ficticios.
+- Para David: `docs/development.md` sigue diciendo que el lector T07/T08 está pendiente, y
+  `AGENTS.md` pide una entrada en «Cambios por PR» del README, sección que ya no existe tras la
+  reestructuración de T02. Los dos textos son tuyos; se señalan en la PR en vez de editarlos.
+- Evidencias, con lo ejecutado y lo pendiente paso a paso, en `docs/verification/T08.md`.

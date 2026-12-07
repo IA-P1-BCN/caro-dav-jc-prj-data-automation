@@ -18,10 +18,12 @@ flowchart LR
 | **① Origen** | Se descargan los 9 CSV de Olist desde una release de este repo, se comprueba su huella SHA-256 y se importan tal cual en MySQL. | Todos trabajamos con los mismos datos, sin tocarlos. |
 | **② Consultas** | Tres consultas sacan solo los pedidos **entregados**: una fila por pedido, otra por artículo y otra por pago. | Cada importe se cuenta una vez: artículos y pagos nunca se mezclan. |
 | **③ ETL** | Python ejecuta las consultas, valida claves, nulos e importes y publica los tres CSV juntos. | Si algo no cuadra con el origen, no se publica nada. |
-| **④ Dashboard** | Streamlit lee los CSV y muestra 5 indicadores y 4 gráficos, con filtros por fecha y estado. | Responde preguntas de negocio sin tocar la base de datos. |
+| **④ Dashboard** | Streamlit lee la generación de CSV que el ETL tenga activada y muestra 5 indicadores y 4 gráficos, con filtros por fecha y estado del cliente. | Responde preguntas de negocio sin tocar la base de datos. |
 
-Hoy funcionan ① y ②. El dashboard (④) existe, pero de momento muestra datos de demostración. La ETL (③) está en
-desarrollo.
+Hoy funcionan ① y ②. El ETL (③) valida y publica, como entrega parcial. El dashboard (④) lee esa publicación
+—selector, generación y manifiesto— y comprueba los archivos antes de calcular; si todavía no hay ninguna
+generación, avisa de que no hay datos válidos y enseña datos de demostración. El recorrido completo con Olist
+real sobre Docker está pendiente de verificar en Windows y Mac.
 
 Las reglas de cada paso (columnas, claves, indicadores) están en la
 [especificación](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md).
@@ -38,7 +40,8 @@ Paso a paso y solución de problemas: [docs/setup-docker.md](docs/setup-docker.m
 
 ## Más información
 - [Especificación de datos (T01)](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md)
-- [Consultas SQL](queries/README.md) y [dashboard](dashboard/README.md)
+- [Consultas SQL](queries/README.md) y [dashboard](dashboard/README.md),
+  con sus verificaciones [T07](docs/verification/T07.md) y [T08](docs/verification/T08.md)
 - [Preparación ETL (T05)](etl/README.md) y [verificación](docs/verification/T05.md)
 - [Exploración Olist (T11)](analysis/olist_eda.ipynb) y [reproducción y límites](docs/verification/T11.md)
 - [Origen del dataset](docs/data-provenance.md)
