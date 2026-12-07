@@ -115,13 +115,18 @@ def _sin_datos(paleta: dict, altura: int,
 def _barras_rankeadas(datos: pd.DataFrame, columna_nombre: str,
                       columna_valor: str, paleta: dict, altura: int,
                       formato_etiqueta, sufijo_hover: str,
-                      formato_nombre=None) -> go.Figure:
+                      formato_nombre=None, parciales=None,
+                      nota_parcial: str = "") -> go.Figure:
     """Barras horizontales, un solo tono, mayor arriba.
 
     Un solo tono porque el color aquí no identifica nada: la magnitud ya la
     da la longitud y el nombre está en el eje. Pintar cada barra de un color
     distinto haría que el color siguiera al puesto en la clasificación, y el
     puesto cambia al mover un filtro.
+
+    `parciales` marca las barras cuyo importe no cubre todos sus pedidos. Se
+    dibujan rayadas y con un asterisco en el nombre: rayado solo no bastaría
+    para quien no distinga la textura a ese tamaño.
     """
     if datos.empty:
         return _sin_datos(paleta, altura)
@@ -137,16 +142,28 @@ def _barras_rankeadas(datos: pd.DataFrame, columna_nombre: str,
     if formato_nombre is not None:
         nombres = nombres.map(formato_nombre)
 
+    marcas = ([bool(valor) for valor in datos[parciales]]
+              if parciales is not None and parciales in datos else
+              [False] * len(datos))
+    nombres = [nombre + " *" if marca else nombre
+               for nombre, marca in zip(nombres, marcas)]
+    notas = [("<br>" + nota_parcial) if marca else "" for marca in marcas]
+
     figura = _figura_base(paleta, altura)
     figura.add_trace(go.Bar(
         x=datos[columna_valor], y=nombres,
         orientation="h",
-        marker=dict(color=paleta["serie_1"], cornerradius=4),
+        marker=dict(color=paleta["serie_1"], cornerradius=4,
+                    pattern=dict(
+                        shape=["/" if marca else "" for marca in marcas],
+                        fgcolor=paleta["superficie"], size=5, solidity=0.25)),
         width=0.62,
         text=etiquetas, textposition="outside",
         textfont=dict(color=paleta["tinta_suave"], size=12),
         cliponaxis=False,
-        hovertemplate="%{y}<br>%{text}" + sufijo_hover + "<extra></extra>",
+        customdata=notas,
+        hovertemplate="%{y}<br>%{text}" + sufijo_hover
+                      + "%{customdata}<extra></extra>",
     ))
     figura.update_xaxes(visible=False)
     figura.update_yaxes(showgrid=False, tickfont=dict(color=paleta["tinta"]))
@@ -216,11 +233,18 @@ def grafico_clientes(datos: pd.DataFrame, paleta: dict,
 
 def grafico_pagos_estado(datos: pd.DataFrame, paleta: dict,
                          altura: int = 300) -> go.Figure:
+    """Importe por estado del cliente, con la cobertura incompleta señalada.
+
+    Un estado marcado con `*` tiene pedidos sin registro de pago: su barra es
+    la suma de lo que se conoce, no todo lo que se pagó allí.
+    """
     return _barras_rankeadas(
         datos, "estado_cliente", "importe", paleta, altura,
         formato_etiqueta=lambda v: "{:,.0f}".format(v).replace(",", "."),
         sufijo_hover=" BRL en pagos",
         formato_nombre=config.nombre_estado_corto,
+        parciales="parcial",
+        nota_parcial="cobertura incompleta: hay pedidos sin registro de pago",
     )
 
 
@@ -230,17 +254,37 @@ def grafico_pagos_estado(datos: pd.DataFrame, paleta: dict,
 
 def grafico_pedidos_mes(datos: pd.DataFrame, paleta: dict,
                         altura: int = 300) -> go.Figure:
+    """Pedidos por mes, con los meses a medias marcados.
+
+    Un mes parcial se dibuja con el punto hueco. Importa: el último mes de la
+    salida de Olist está cortado, y su bajada parece una caída de ventas
+    cuando lo único que pasa es que faltan días. El globo de datos dice
+    cuántos días se cuentan.
+    """
     if datos.empty:
         return _sin_datos(paleta, altura)
+
+    parciales = ([bool(valor) for valor in datos["parcial"]]
+                 if "parcial" in datos else [False] * len(datos))
+    cubiertos = (list(datos["dias_cubiertos"]) if "dias_cubiertos" in datos
+                 else [None] * len(datos))
+    # El punto hueco es el mes a medias: relleno del fondo y borde de color.
+    relleno = [paleta["superficie"] if parcial else paleta["serie_1"]
+               for parcial in parciales]
+    notas = [("<br>mes incompleto: {} día(s) en la selección".format(dias)
+              if parcial else "")
+             for parcial, dias in zip(parciales, cubiertos)]
 
     figura = _figura_base(paleta, altura)
     figura.add_trace(go.Scatter(
         x=datos["mes"], y=datos["pedidos"],
         mode="lines+markers",
         line=dict(color=paleta["serie_1"], width=2, shape="linear"),
-        marker=dict(color=paleta["serie_1"], size=8,
-                    line=dict(color=paleta["superficie"], width=2)),
-        hovertemplate="%{x|%b %Y}<br>%{y:,} pedidos<extra></extra>",
+        marker=dict(color=relleno, size=8,
+                    line=dict(color=paleta["serie_1"], width=2)),
+        customdata=notas,
+        hovertemplate="%{x|%b %Y}<br>%{y:,} pedidos%{customdata}"
+                      "<extra></extra>",
     ))
     # Una etiqueta cada varios meses, para que no se solapen: con dos años
     # de datos salen veinticinco y no caben todas.

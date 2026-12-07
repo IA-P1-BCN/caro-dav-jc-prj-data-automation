@@ -17,6 +17,7 @@ from decimal import Decimal
 
 import pandas as pd
 
+import ayudas
 import config
 import metrics
 import tablas
@@ -484,6 +485,142 @@ def test_ranking_de_vendedores_y_categorias():
     ]
     assert list(categorias["importe"]) == [390.0, 280.0, 260.0, 150.0,
                                            120.0, 70.0, 60.0]
+
+
+def test_un_periodo_al_reves_es_un_error_y_no_cero_pedidos():
+    """El contrato: «Inicio posterior a fin SHALL mostrar error comprensible».
+
+    Devolver cero pedidos sería peor que fallar: se leería como «no hubo
+    ventas en esas fechas», que es una afirmación sobre los datos y no sobre
+    los filtros.
+    """
+    tres = cargar()
+
+    try:
+        metrics.filtrar_pedidos(tres["pedidos"], "2017-06-01", "2017-01-01")
+    except metrics.PeriodoInvalido as error:
+        mensaje = str(error)
+    else:
+        raise AssertionError("tendría que haber fallado")
+
+    assert "01/06/2017" in mensaje and "01/01/2017" in mensaje
+    assert "posterior" in mensaje
+
+    # El mismo día en los dos extremos sí es un periodo válido: un día.
+    un_dia = metrics.filtrar_pedidos(tres["pedidos"], "2017-01-10",
+                                     "2017-01-10")
+    assert list(un_dia["pedido"]) == ["O01"]
+
+
+# ---------------------------------------------------------------------------
+# Cobertura de pagos por estado (gráfico 2)
+#
+# Importes por estado de las fixtures, calculados a mano:
+#   SP = 165 + 220 + 88 + 77 = 550    RJ = 165 + 66 + 330 + 121 = 682
+#   MG = 99 + 132 = 231
+# ---------------------------------------------------------------------------
+
+def sin_pagos_de(pedidos_quitados) -> tuple:
+    """Las fixtures sin los pagos de esos pedidos, ya filtradas."""
+    with tempfile.TemporaryDirectory() as temporal:
+        carpeta = ayudas.copiar_fixtures(temporal)
+        ayudas.quitar_filas(carpeta / config.ARCHIVOS["pagos"],
+                            pedidos_quitados)
+        tres = tablas.leer_todas(carpeta)
+
+    pedidos = metrics.filtrar_pedidos(tres["pedidos"])
+    return pedidos, metrics.restringir_por_pedidos(tres["pagos"], pedidos)
+
+
+def test_un_estado_con_pedidos_sin_pago_queda_marcado_como_parcial():
+    """Su barra es lo que se conoce, no todo lo que se pagó allí."""
+    pedidos, pagos = sin_pagos_de(["O05"])      # O05 es de RJ y vale 66,00
+
+    datos = metrics.pagos_por_estado(pedidos, pagos)
+    rj = datos[datos["estado_cliente"] == "RJ"].iloc[0]
+
+    assert rj["importe"] == 616.00              # 682,00 - 66,00
+    assert rj["pedidos"] == 4
+    assert rj["pedidos_con_pago"] == 3
+    assert bool(rj["parcial"])
+
+    # Los otros dos estados conservan su importe y no se marcan.
+    completos = datos[datos["estado_cliente"] != "RJ"]
+    assert not completos["parcial"].any()
+    assert sorted(completos["importe"]) == [231.00, 550.00]
+
+
+def test_un_estado_sin_ningun_pago_no_aparece_como_cero():
+    """«No disponible» y «cero» no son lo mismo, tampoco en el mapa.
+
+    Una barra a cero afirmaría que en Minas Gerais no se pagó nada. Lo que
+    pasa es que no hay registros, así que el estado se nombra aparte.
+    """
+    pedidos, pagos = sin_pagos_de(["O07", "O08"])       # los dos de MG
+
+    datos = metrics.pagos_por_estado(pedidos, pagos)
+
+    assert "MG" not in list(datos["estado_cliente"])
+    assert metrics.estados_sin_importe(pedidos, pagos) == ["MG"]
+    # Y el resto sigue cuadrando con el indicador.
+    assert metrics.suma_exacta(datos["importe"]) == metrics.importe_pagos(pagos)
+
+
+def test_sin_pedidos_no_hay_estados_que_nombrar():
+    pedidos, _, pagos = seleccionar(estados=[])
+
+    assert metrics.pagos_por_estado(pedidos, pagos).empty
+    assert metrics.estados_sin_importe(pedidos, pagos) == []
+
+
+# ---------------------------------------------------------------------------
+# Meses con cobertura parcial (gráfico 3)
+# ---------------------------------------------------------------------------
+
+def test_un_mes_cortado_por_el_periodo_se_marca_como_parcial():
+    """Enero empieza el día 10, febrero está entero: uno sí y otro no."""
+    pedidos, _, _ = seleccionar("2017-01-10", "2017-02-28")
+
+    datos = metrics.pedidos_por_mes(pedidos, "2017-01-10", "2017-02-28")
+
+    assert list(datos["pedidos"]) == [2, 2]
+    assert list(datos["dias_cubiertos"]) == [22, 28]    # 31-9 y 28 de 2017
+    assert list(datos["parcial"]) == [True, False]
+
+
+def test_los_datos_a_medias_marcan_el_mes_aunque_el_periodo_sea_mayor():
+    """El caso de Olist: el último mes de la salida está cortado.
+
+    Si solo se mirara el periodo elegido, marzo de 2018 parecería completo
+    —el filtro llega al 31— y su bajada se leería como una caída de pedidos.
+    Lo que pasa es que los datos acaban el día 12.
+    """
+    pedidos, _, _ = seleccionar("2018-03-01", "2018-03-31")
+
+    datos = metrics.pedidos_por_mes(pedidos, "2018-03-01", "2018-03-31",
+                                    "2017-01-10", "2018-03-12")
+
+    assert len(datos) == 1
+    assert int(datos["pedidos"].iloc[0]) == 2           # O06 y O07
+    assert int(datos["dias_cubiertos"].iloc[0]) == 12
+    assert bool(datos["parcial"].iloc[0])
+
+
+def test_sin_limites_la_cobertura_sale_de_los_propios_pedidos():
+    """Los meses de los extremos están a medias; los de dentro, completos."""
+    pedidos, _, _ = seleccionar()
+
+    datos = metrics.pedidos_por_mes(pedidos)
+
+    assert len(datos) == 15                             # 2017-01 a 2018-03
+    assert int(datos["pedidos"].sum()) == metrics.n_pedidos(pedidos)
+    assert bool(datos["parcial"].iloc[0])               # desde el 10 de enero
+    assert bool(datos["parcial"].iloc[-1])              # hasta el 12 de marzo
+    assert not datos["parcial"].iloc[1:-1].any()
+    # Un mes sin pedidos no es un mes sin cobertura: sale a cero y completo.
+    vacios = datos[datos["pedidos"] == 0]
+    assert len(vacios) == 8
+    assert not vacios["parcial"].any()
 
 
 # ---------------------------------------------------------------------------

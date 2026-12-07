@@ -368,6 +368,72 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   sin reescritura de historia; se observarán los cinco jobs del nuevo SHA. No se autoriza modificar
   la PR, publicar comentarios, cerrar #6, hacer merge ni cambiar tarjetas/configuración.
 
+## 2026-12-07 · T08: el dashboard lee la publicación real de T06
+
+- Objetivo: conectar el dashboard a la publicación de T06 y completar lo que T01 pide mostrar.
+  Base `0f0c524`, rama `feat/8-real-generation-indicators`. No se tocan SQL de Juan Carlos,
+  extracción ni publicación de David, Compose ni el dataset.
+- Lector nuevo: `actual.json` se lee una vez por carga; los CSV salen de `generaciones/<id>/`;
+  el manifiesto identifica la generación y sus hashes, tamaños y filas se comprueban antes de
+  calcular. Con selector no se buscan CSV sueltos como sustituto. Si la generación activa falla y
+  ya había una leída y válida, se sigue mostrando identificada como anterior.
+- Conciliación: las sumas del dashboard se comparan con `totales_brl` del manifiesto, que T06 ya
+  contrastó con consultas independientes del origen. Si no cuadran, no se muestran cifras: un hash
+  correcto no garantiza que leer el archivo dé las mismas sumas.
+- Cobertura que faltaba: estados con pedidos sin registro de pago se marcan en el gráfico y los
+  que no tienen ninguno se nombran aparte, porque su importe es «No disponible» y no cero; los
+  meses que la selección o los datos no cubren enteros salen con el punto hueco. Un periodo con el
+  inicio posterior al fin es un error explicado, no cero pedidos.
+- Decisión sobre la demostración: sin selector se siguen viendo las fixtures —criterio de T07—,
+  pero el aviso empieza por el literal «No hay datos válidos disponibles» que acordamos con T06.
+  Si la carpeta la fija `DASHBOARD_DATA_DIR`, no se pasa a la demostración: se da el error.
+- Referencias usadas, ninguna propia: los siete casos de aceptación de T01 y el manifiesto de T06.
+  Una prueba publica con `etl/publication/store.py` —sin modificarlo— y lee esa carpeta con el
+  dashboard, así que el formato del manifiesto se comprueba contra el módulo real, no supuesto.
+- Pruebas: **110 del dashboard y 217 del repositorio**, con Ruff correcto; `dashboard` entra en el
+  lint compartido. Nuevas: protocolo de generación, casos de T01, publicación conjunta con T06,
+  lo que dibujan los gráficos y la página entera con el arnés de Streamlit, que en T07 no tenía
+  ninguna prueba automática.
+- Pendiente y no afirmado: no se ha ejecutado el recorrido con Olist real. Publicar desde MySQL y
+  contrastar un intervalo y un estado con SQL necesita Docker, el dataset y la base importada; va
+  en #9 y #10. Las cifras comprobadas son de datos ficticios.
+- Para David: `docs/development.md` sigue diciendo que el lector T07/T08 está pendiente, y
+  `AGENTS.md` pide una entrada en «Cambios por PR» del README, sección que ya no existe tras la
+  reestructuración de T02. Los dos textos son tuyos; se señalan en la PR en vez de editarlos.
+- Evidencias, con lo ejecutado y lo pendiente paso a paso, en `docs/verification/T08.md`.
+
+## 2026-12-07 · T08: respuesta a la revisión de jcxk
+
+- Revisó `941701d` como comentario, sin aprobar ni pedir cambios, avisando de que no era revisor
+  asignado. Comprobó indicadores, filtros, grano y nombres del manifiesto, y dejó claro que
+  ninguno de sus puntos daba cifras erróneas con una publicación correcta de T06. Aun así,
+  cuatro eran defectos reales. Los nueve están corregidos.
+- Defectos reales: las fixtures podían volver como «generación anterior» perdiendo el aviso de
+  datos ficticios; faltando `bytes`, `filas` o `totales_brl`, la comprobación se saltaba en vez
+  de bloquear; la generación no quedaba fijada aunque el README y la evidencia lo prometían
+  —Streamlit relee la página en cada filtro—; y el importe pasaba por `float`, con `-0.00`
+  aceptado donde T06 lo bloquea.
+- Lo corregido se construyó al revés de lo habitual: primero la prueba que reproduce, después el
+  arreglo. De los 21 casos nuevos, 19 fallan si se quita el arreglo; se comprobó quitando los
+  tres archivos corregidos y volviéndolos a poner. Los otros dos se conservan diciendo lo que
+  son: uno cubre un paso que la evidencia daba por probado sin prueba, y el otro fija una regla
+  que se cumplía por casualidad. No se presenta como reproducción lo que no lo es.
+- Decisión de alcance: fijar la generación cambia el comportamiento que T07 daba por bueno, así
+  que ahora la pantalla anuncia la generación nueva y ofrece un botón, en vez de cambiar de datos
+  a mitad de una consulta. La comprobación de hashes **no** se hace en cada interacción: serían
+  25 MB releídos por clic con Olist real, y la caché ya los comprueba al leer.
+- Aviso honesto sobre el punto del `Decimal`: ninguna cifra publicada cambia, porque la suma ya
+  se hacía en céntimos enteros. Lo que cambia es que la regla se cumple por construcción y que
+  el importe se escribe con dos decimales en la tabla y en el CSV descargado.
+- Resultados: **131 pruebas del dashboard y 238 del repositorio**, con Ruff correcto. El comando
+  Docker del README montaba solo `dashboard/`, así que las pruebas del contrato fallaban y la de
+  publicación se saltaba en silencio por `importorskip`; ahora monta el repositorio y el import
+  es normal.
+- Pendiente igual que antes: el recorrido con Olist real sobre Docker y el contraste con SQL
+  (#9 y #10). Las cifras comprobadas siguen siendo de datos ficticios, y la revisión no movió
+  ninguna de las siete de T01.
+- Respuesta punto por punto en `docs/verification/T08.md`. No se publican comentarios ni se
+  cierra #8 sin autorización.
 ## 2026-12-07 · T09: recorrido completo con Olist real en Windows
 
 - Ejecutados los siete pasos de #9 en Windows 11 con Docker 29.10.1 y Compose v5.8.1, desde un
@@ -376,9 +442,9 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   habría exigido destruir ese volumen, que el paso 6 prohíbe. Todo el recorrido se hizo en un
   proyecto Compose aparte (`olist-t09`, puertos 3307 y 8502, volumen propio); del entorno del
   equipo solo se leyó. Al terminar se retiraron contenedores, red, volumen y clon.
-- Revisión verificada `49bd22f`, que es `main` más la PR #21: en `main` el paso 5 no se puede
-  completar, porque T06 publica generaciones y el dashboard de T07 busca CSV sueltos. Está dicho
-  en la evidencia; cuando #21 se integre, describe `main`.
+- Revisión verificada `49bd22f`. Mientras corría el recorrido, jcxk integró la PR #21 (merge
+  `126e9ca`, 10:45 UTC; las ejecuciones de la ETL son de las 10:57 y 10:58), y comprobado después
+  los dos árboles son idénticos: lo verificado es exactamente lo que `main` tiene hoy.
 - Resultado: dataset verificado (10,7 s), nueve tablas importadas (18,7 s) con los recuentos
   canónicos, comprobaciones de T04 sin una sola diferencia, ETL dos veces (22,6 y 23,2 s) con los
   mismos recuentos e importes y la primera generación intacta, y dashboard `healthy` sirviendo con
