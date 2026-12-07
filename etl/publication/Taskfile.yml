@@ -1,0 +1,21 @@
+# David Lafuente (@davidlafuentem), assisted by OpenCode. Standalone T06 commands.
+version: '3'
+
+tasks:
+  test:
+    desc: "T06 synthetic tests only; no MySQL or T05 dependency installation"
+    dir: '{{.TASKFILE_DIR}}/../..'
+    cmds:
+      - '{{shellQuote (.PYTHON | default ".venv/bin/python")}} -B -m unittest discover -s tests/python -p "test_t06*.py" -v'
+  integration:
+    desc: "T05 + T06 with temporary synthetic MySQL; does not start shared Compose"
+    dir: '{{.TASKFILE_DIR}}/../..'
+    cmds:
+      - '{{shellQuote (.PYTHON | default ".venv/bin/python")}} -B tests/python/check_t06_mysql.py'
+  olist:integration:
+    desc: "Real verified Olist in isolated MySQL and T06 container; explicit originals only"
+    dir: '{{.TASKFILE_DIR}}/../..'
+    requires:
+      vars: [DATA_DIR]
+    cmds:
+      - '{{shellQuote (.PYTHON | default ".venv/bin/python")}} -B tests/python/check_t06_mysql.py --data-dir {{shellQuote .DATA_DIR}}'
