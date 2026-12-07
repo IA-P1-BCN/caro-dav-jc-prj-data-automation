@@ -475,3 +475,18 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   bloqueó con «T04 source blocking checks failed», sin publicar nada y sin reproducirse después.
   El mensaje culpa a los datos, que están bien.
 - Procedimiento, tiempos y tablas en `docs/verification/T09.md`.
+
+## 2026-12-07 · T03: `task demo` llega hasta el dashboard
+- Cierra tres huecos que T09 encontró en la parte de Compose: no había servicio para publicar,
+  `task demo` acababa en las comprobaciones de T04 y `.env.example` no documentaba
+  `DASHBOARD_HOST_PORT`, `ETL_TIMEOUT_SECONDS` ni `COMPOSE_PROJECT_NAME`.
+- Nuevo servicio `publisher` (perfil `etl`) sobre la imagen de T06, sin tocar su código, y tareas
+  `etl:build`, `etl:publish`, `dashboard:up` y `dashboard:stop`. `task demo` termina con el
+  dashboard leyendo la generación recién publicada. El servicio `etl` de diagnóstico de T05 se
+  mantiene.
+- `ETL_TIMEOUT_SECONDS` vale 120 por defecto en Compose (el código usa 10, insuficiente para Olist).
+- Comprobado en Mac (colima) con la base ya importada: `task demo` en 55 s, publicación de
+  96.478 / 110.197 / 100.756 filas, dashboard `healthy` en `127.0.0.1:8501` leyendo la generación
+  activa. Repetirlo publica otra generación y conserva la anterior.
+- `queries/README.md` deja escrito que nada puede ir detrás del `;` final y que las columnas de
+  `blocking.sql` y `reconcile.sql` son interfaz de T06.
