@@ -195,7 +195,7 @@ Avisos reales del dataset, que se conservan sin borrar ni corregir nada
 | Aviso | Casos | Qué se hace |
 |---|---:|---|
 | Artículos sin categoría | 1.537 | Se muestran como «Sin categoría» |
-| Categorías sin traducción al inglés | 22 | Se muestra el nombre original |
+| Artículos con categoría sin traducción al inglés (de 2 categorías) | 22 | Se muestra el nombre original |
 | Pedidos cuyo pago no coincide con productos + flete | 569 | Solo se informa: no se fuerza a cuadrar |
 
 Las comprobaciones que bloquean están en [blocking.sql](../queries/checks/blocking.sql), y la
@@ -237,7 +237,10 @@ ejecuciones.
 2. **Se prepara aparte.** Los CSV se escriben en una carpeta temporal, se validan y se les
    calcula la huella.
 3. **Se activa de una vez.** La carpeta pasa a `generaciones/<id>/` con su manifiesto, y
-   `actual.json` se sustituye en una sola operación
+   `actual.json` se sustituye en una sola operación. Es el único momento en que cambia lo que ve
+   el dashboard: si algo falla antes, `actual.json` sigue apuntando a la generación anterior.
+   Puede quedar una carpeta temporal `.preparacion-*` para diagnóstico, que nunca se activa ni se
+   borra sola ([T06.md:148-153](verification/T06.md#L148-L153))
    ([docs/development.md](development.md#publicacion-csv),
    [T06](verification/T06.md)).
 
@@ -250,12 +253,16 @@ sequenceDiagram
     E->>M: abre transacción de solo lectura
     M-->>E: pedidos, artículos y pagos de la misma foto
     E->>M: bloqueos y conciliación en esa misma foto
-    alt algo no cuadra
-        Note over E,O: ⛔ no se escribe nada en output/:<br/>actual.json sigue en la generación anterior
+    alt bloqueo o conciliación falla
+        Note over E,O: ⛔ no se escribe ningún CSV<br/>actual.json no cambia
     else todo cuadra
         E->>O: escribe en .preparacion-*
-        E->>O: mueve a generaciones/id con manifiesto y huellas
-        E->>O: sustituye actual.json de una vez
+        alt falla al escribir o validar los CSV
+            Note over E,O: ⛔ no se activa nada: actual.json no cambia<br/>.preparacion-* puede quedar para diagnóstico
+        else los tres CSV son correctos
+            E->>O: mueve a generaciones/id con manifiesto y huellas
+            E->>O: sustituye actual.json de una vez
+        end
     end
     D->>O: lee actual.json
     D->>O: comprueba huellas y totales del manifiesto
