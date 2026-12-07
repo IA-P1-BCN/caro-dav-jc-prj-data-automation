@@ -23,8 +23,9 @@ flowchart LR
 Hoy funcionan ① y ②. El ETL (③) valida y publica, como entrega parcial. El dashboard (④) lee esa publicación
 —selector, generación y manifiesto— y comprueba los archivos antes de calcular; si todavía no hay ninguna
 generación, avisa de que no hay datos válidos y enseña datos de demostración. El recorrido completo con Olist
-real sobre Docker está verificado en Windows ([T09](docs/verification/T09.md), con las cifras contrastadas
-contra SQL); en Mac queda pendiente ([#10](../../issues/10)).
+real sobre Docker está verificado en Windows ([T09](docs/verification/T09.md)): las cifras y los gráficos
+cuadran con SQL, y la publicación del ETL se lanza a mano, porque Compose todavía no tiene un servicio para
+ella. En Mac queda pendiente ([#10](https://github.com/IA-P1-BCN/caro-dav-jc-prj-data-automation/issues/10)).
 
 Las reglas de cada paso (columnas, claves, indicadores) están en la
 [especificación](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md).

@@ -434,10 +434,13 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   ninguna de las siete de T01.
 - Respuesta punto por punto en `docs/verification/T08.md`. No se publican comentarios ni se
   cierra #8 sin autorización.
+
 ## 2026-12-07 · T09: recorrido completo con Olist real en Windows
 
 - Ejecutados los siete pasos de #9 en Windows 11 con Docker 29.10.1 y Compose v5.8.1, desde un
-  clon nuevo en una ruta con espacio. Ninguno queda pendiente.
+  clon nuevo en una ruta con espacio. Dos llevan matiz: la publicación de T06 se lanza a mano,
+  porque Compose no tiene servicio para ella, y la pantalla se comprobó con el runtime de Streamlit
+  dentro del contenedor, sin capturas de navegador.
 - Aislamiento: en la máquina ya había un MySQL del proyecto con Olist importado, y reimportar ahí
   habría exigido destruir ese volumen, que el paso 6 prohíbe. Todo el recorrido se hizo en un
   proyecto Compose aparte (`olist-t09`, puertos 3307 y 8502, volumen propio); del entorno del
@@ -463,4 +466,12 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   `.env.example` no documenta `COMPOSE_PROJECT_NAME`, que es lo que permite una revisión aislada.
 - No se corrigió código de nadie: los defectos los arregla quien tiene el bloque. No se tocó el
   volumen ni el `.env` del equipo, ni se publicaron identificadores de pedido o de vendedor.
+- Revisión de jcxk sobre `df4fb59`: reprodujo las cinco cifras con SQL propio en Mac y señaló que
+  el paso 4 no era reproducible con lo escrito y que faltaba evidencia de los cuatro gráficos.
+  Las dos cosas estaban bien vistas, así que se repitió el recorrido entero en un entorno nuevo:
+  ahora la evidencia lleva las órdenes literales de la publicación y los cuatro gráficos
+  contrastados con SQL, serie a serie, sin filtros y con dos selecciones.
+- De esa segunda vuelta sale un fallo nuevo, anotado para David: una de cinco publicaciones se
+  bloqueó con «T04 source blocking checks failed», sin publicar nada y sin reproducirse después.
+  El mensaje culpa a los datos, que están bien.
 - Procedimiento, tiempos y tablas en `docs/verification/T09.md`.
