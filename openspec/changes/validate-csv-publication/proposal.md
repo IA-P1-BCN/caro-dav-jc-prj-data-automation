@@ -13,7 +13,8 @@ fallos o actualizaciones. El acuerdo físico está en
 - Núcleo independiente de validación contra T01 y evidencia de origen suministrada.
 - Generaciones, exclusión desde antes de extracción, manifiesto y activación final del selector.
 - Ayudante de lectura fijada a una generación y pruebas sintéticas con fallos/permisos.
-- Integración MySQL/contenedor pendiente de T05; dashboard permanece en T07/T08.
+- Adaptador MySQL/contenedor que reutiliza T05 integrada y sus comprobaciones T04 en la misma
+  instantánea. Dashboard y configuración Compose final permanecen en sus entregas coordinadas.
 
 ## Impact
 

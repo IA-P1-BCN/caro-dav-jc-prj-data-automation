@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 from etl.publication.store import resolve
-from src import extraction
+from etl.src import extraction
 
 
 def main():

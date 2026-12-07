@@ -28,7 +28,8 @@ Acordado en las issues #1–#10 y ampliación T11 (#14). Lo marcado *(pendiente)
 - T11 controla `analysis/` y `docs/verification/T11.md`. T02 controla herramientas comunes,
   versiones, AGENTS.md y CI. Cada sesión usa su worktree y `.venv`; README y bitácora se editan
   coordinadamente. No crear otra definición de datos/KPIs fuera de la especificación T01.
-- Pruebas nuevas del tooling común: `tests/python/`. Se conservan las pruebas existentes de
+- Pruebas nuevas del tooling común: `tests/python/` (Python) y `tests/tooling/` (Node/OpenSpec).
+  Se conservan las pruebas existentes de
   `dashboard/tests/`, T01 en `docs/verification/` y Bats en `tests/scripts/`, sin mover trabajo de
   otros integrantes. `pyproject.toml` define la colección Python autorizada; comandos en
   [development.md](../development.md).
@@ -36,3 +37,16 @@ Acordado en las issues #1–#10 y ampliación T11 (#14). Lo marcado *(pendiente)
 
 Actualización T02: David Lafuente (@davidlafuentem), con asistencia de OpenCode. Conserva el
 flujo y contribuciones originales de Juan Carlos; no representa aprobación técnica automática.
+
+## Preparación T05
+`etl/` pertenece a T05; comandos aislados en `etl/Taskfile.yml` y verificación en
+`docs/verification/T05.md`. No se copia tooling de T02 ni SQL de T04. El montaje de consultas
+en Compose se coordina con Juan Carlos antes de modificarlo. El usuario comunica el acuerdo
+para añadirlo el 2026-12-03 y se incorpora en T05. Publicación de CSV pertenece a
+T06. T02 y T04 ya están en main; sus herramientas y consultas se reutilizan. Las unitarias
+ETL están en el recorrido común; CI Docker preparada aún sin publicación/verificación remota.
+La integración se prueba con Compose aislado y Olist real; la revisión final con Juan Carlos
+sigue pendiente. Credenciales del servidor temporal no equivalen a configuración permanente.
+
+Actualización T05: David Lafuente (@davidlafuentem), con asistencia de OpenCode; conserva los
+acuerdos y contribuciones originales del equipo.

@@ -101,22 +101,40 @@ class QualityTests(unittest.TestCase):
                                          'pagos_cero': 1})
 
     def test_native_types_and_ranges_block_without_repair(self):
-        cases = [('articulos', 'price', Decimal('0.00')), ('articulos', 'price', Decimal('-1.00')),
-                 ('articulos', 'price', 10.0), ('articulos', 'price', Decimal('10.001')),
-                 ('articulos', 'price', Decimal('NaN')), ('articulos', 'price', Decimal('Infinity')),
-                 ('articulos', 'price', Decimal('1E+2')), ('articulos', 'order_item_id', 0),
-                 ('articulos', 'order_item_id', True), ('pagos', 'payment_sequential', -1),
-                 ('pagos', 'payment_installments', -1), ('articulos', 'freight_value', Decimal('-1')),
-                 ('pagos', 'payment_value', Decimal('-1')), ('pedidos', 'order_id', ''),
-                 ('pedidos', 'order_purchase_timestamp', '2017-01-01 00:00:00'),
-                 ('pedidos', 'order_status', 'canceled'), ('pedidos', 'customer_state', 'XX')]
-        for dataset, column, value in cases:
+        cases = [('articulos', 'price', Decimal('0.00'), 'greater than zero'),
+                 ('articulos', 'price', Decimal('-1.00'), 'greater than zero'),
+                 ('articulos', 'price', 10.0, 'expected Decimal'),
+                 ('articulos', 'price', Decimal('10.001'), 'precision/notation'),
+                 ('articulos', 'price', Decimal('NaN'), 'precision/notation'),
+                 ('articulos', 'price', Decimal('Infinity'), 'precision/notation'),
+                 ('articulos', 'price', Decimal('1E+2'), 'precision/notation'),
+                 ('articulos', 'order_item_id', 0, 'greater than zero'),
+                 ('articulos', 'order_item_id', True, 'expected native integer'),
+                 ('pagos', 'payment_sequential', -1, 'greater than zero'),
+                 ('pagos', 'payment_installments', -1, 'nonnegative'),
+                 ('articulos', 'freight_value', Decimal('-1'), 'nonnegative'),
+                 ('pagos', 'payment_value', Decimal('-1'), 'nonnegative'),
+                 ('pedidos', 'order_id', '', 'required value missing'),
+                 ('pedidos', 'order_purchase_timestamp', '2017-01-01 00:00:00', 'native naive datetime'),
+                 ('pedidos', 'order_status', 'canceled', 'population or customer state'),
+                 ('pedidos', 'customer_state', 'XX', 'population or customer state')]
+        for dataset, column, value, message in cases:
             with self.subTest(dataset=dataset, column=column, value=str(value)):
                 tables, reference = fixture()
                 change(tables, dataset, column, value)
-                with self.assertRaises(QualityError):
+                with self.assertRaisesRegex(QualityError, message):
                     validate(tables, reference)
                 self.assertEqual(str(tables[dataset].rows[0][tables[dataset].columns.index(column)]), str(value))
+
+    def test_signed_zero_is_blocked_before_reconciliation_without_normalizing(self):
+        for dataset, column in (('articulos', 'freight_value'), ('pagos', 'payment_value')):
+            for value in (Decimal('-0'), Decimal('-0.00')):
+                with self.subTest(dataset=dataset, column=column, value=str(value)):
+                    tables, reference = fixture()
+                    change(tables, dataset, column, value)
+                    with self.assertRaisesRegex(QualityError, 'nonnegative'):
+                        validate(tables, reference)
+                    self.assertTrue(tables[dataset].rows[0][tables[dataset].columns.index(column)].is_signed())
 
     def test_numeric_constraints_are_checked_before_reconciliation(self):
         for dataset, column, value, message in (

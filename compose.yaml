@@ -64,6 +64,7 @@ services:
         condition: service_healthy
     volumes:
       - ./output:/app/output
+      - ./queries:/app/queries:ro
 
   dashboard:
     profiles: ["dashboard"]

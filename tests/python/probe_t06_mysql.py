@@ -14,9 +14,10 @@ import sys
 import tempfile
 from unittest.mock import patch
 
-from src import extraction
+from etl.src import extraction
 
 from etl.publication.mysql_source import load_checks, make_producer, read_reference
+from etl.publication.quality import QualityError
 from etl.publication.store import publish, resolve
 
 
@@ -26,9 +27,15 @@ def main():
     assert os.geteuid() == 10001
     settings = extraction.Settings.from_env(os.environ)
     admin = replace(settings, user='root', password=os.environ['MYSQL_ROOT_PASSWORD'])
-    queries_dir = Path('/review/queries')
+    assert str(Path(extraction.__file__)).startswith('/app/etl/src/')
+    queries_dir = Path('/queries')
     queries = extraction.load_queries(queries_dir)
     checks, hashes = load_checks(queries_dir, queries)
+
+    def run_cli(root):
+        return subprocess.run([sys.executable, '-B', '-m', 'etl.publication',
+                               '--queries-dir', str(queries_dir), '--output-dir', str(root)],
+                              capture_output=True, text=True, timeout=60)
 
     def write(sql):
         connection = extraction.connect_mysql(admin)
@@ -107,8 +114,8 @@ def main():
             with patch('etl.publication.mysql_source.read_reference', side_effect=observe):
                 try:
                     publish(root, callback)
-                except extraction.ExtractionError:
-                    pass
+                except QualityError as error:
+                    assert str(error) == expected, str(error)
                 else:
                     raise AssertionError('Invalid source unexpectedly activated')
             assert observed == [expected], observed  # Not an arbitrary setup/connection failure.
@@ -118,16 +125,19 @@ def main():
         # Independent reference catches a query that silently drops legitimate payments.
         broken_queries = dict(queries)
         broken_queries['pagos'] = ('SELECT * FROM (' + queries['pagos'].strip().removesuffix(';') +
-                                   ") AS broken WHERE order_id <> 'o1'")
-        broken_checks, broken_hashes = load_checks(queries_dir, broken_queries)
+                                   ") AS broken WHERE order_id <> 'o1';")
         def missing_payments():
-            from etl.publication import mysql_source
-            return extraction.extract(settings, broken_queries, consume_snapshot=lambda active, tables:
-                                      (tables, mysql_source.read_reference(active, broken_checks, broken_hashes)))
+            with patch.object(extraction, 'load_queries', return_value=broken_queries):
+                return make_producer(settings, queries_dir, extraction=extraction)()
         must_preserve(missing_payments, 'Independent SQL/source reconciliation failed.')
         try:
             write("UPDATE order_payments SET payment_value=-1 WHERE order_id='o1' AND payment_sequential=1")
             must_preserve(producer, 'T04 source blocking checks failed; no publication.')
+            rejected = run_cli(root)
+            assert rejected.returncode == 1 and not rejected.stdout
+            assert 'T04 source blocking checks failed; no publication.' in rejected.stderr
+            assert (root / 'actual.json').read_bytes() == selector
+            assert not any(secret in rejected.stderr for secret in (settings.password, admin.password))
         finally:
             write("UPDATE order_payments SET payment_value=13 WHERE order_id='o1' AND payment_sequential=1")
         try:
@@ -137,18 +147,25 @@ def main():
             write("UPDATE order_items SET seller_id='s1' WHERE order_id='o1' AND order_item_id=1")
 
         # Real entry point, same read-only credentials, no shell or secret arguments.
-        cli = subprocess.run([sys.executable, '-B', '-m', 'etl.publication', '--output-dir', str(root)],
-                             capture_output=True, text=True, timeout=60)
+        cli = run_cli(root)
         assert cli.returncode == 0, cli.stderr
         assert json.loads(cli.stdout)['status'] == 'published'
         assert resolve(root).files == original.files
         assert not any(secret in cli.stdout + cli.stderr for secret in (settings.password, admin.password))
+        (root / '.publicacion.lock').mkdir()
+        try:
+            rejected = run_cli(root)
+            assert rejected.returncode == 1 and 'Publisher lock exists' in rejected.stderr
+            assert resolve(root).files == original.files
+        finally:
+            (root / '.publicacion.lock').rmdir()  # Fixture lock created above; no writer was started.
     print(json.dumps({'status': 'passed', 'rows': {'pedidos': 3, 'articulos': 4, 'pagos': 3},
                       'totals_brl': {'products': '42.00', 'freight': '3.00', 'payments': '33.00'},
                       'same_snapshot_concurrent_commit': True, 'repeatable_csv': True,
                       'runtime_write_denied_errno': 1142, 'readonly_transaction_errno': 1792,
                       'dropped_payment_query_blocked': True, 'negative_and_orphan_blocked': True,
-                      'previous_generation_preserved': True, 'cli_published': True, 'writer_uid': 10001}))
+                      'previous_generation_preserved': True, 'cli_published': True,
+                      'cli_quality_and_lock_reasons_verified': True, 'writer_uid': 10001}))
 
 
 if __name__ == '__main__':

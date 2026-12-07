@@ -191,12 +191,16 @@ task python:test
 task python:manual  # genera fixtures positivas/de error para inspección visual; no usa Olist
 ```
 
-Ruff comprueba herramientas nuevas y `tests/python/`, sin imponer formato nuevo al código de
-otros bloques. pytest recoge `tests/python`, `docs/verification` y `dashboard/tests`; los tests
+Ruff comprueba herramientas nuevas, `tests/python/` y `etl/`, sin imponer formato nuevo al código de
+otros bloques. pytest recoge `tests/python`, `docs/verification`, `dashboard/tests` y `etl/tests`; los tests
 de T01 se conservan en su ubicación y se ejecutan también sus ejemplos. Las pruebas nuevas
 usan notebooks/repositorios/CSV ficticios en carpetas temporales propias. No necesitan Olist,
 MySQL, credenciales o descargas durante la ejecución. Crear commits sintéticos en fixtures no
 modifica la historia del repositorio del usuario.
+
+T05 mantiene el conector de MySQL exclusivamente en su imagen desde `etl/requirements.lock`;
+no se instala en el perfil común dev/EDA. Acuerdo de responsabilidades y comandos ETL en
+[etl/README.md](../etl/README.md#acuerdo-de-dependencias-y-controles-con-t02).
 
 Se mantienen `task lint` y `task test` originales para ShellCheck/Bats: ejecutan contenedores y
 pueden descargar imágenes locales. No se sustituyen silenciosamente por pruebas Python.
@@ -209,9 +213,19 @@ subida de artefactos, runners de pago o despliegue. Si cambia la visibilidad/run
 facturación antes de activar. No se afirma ejecución remota hasta observarla. ShellCheck/Bats siguen como controles
 locales existentes y no se anuncian como cubiertos por esta CI inicial.
 
+Ampliación T05 preparada, pendiente de publicación y observación remota: job Linux
+`ETL Docker / synthetic MySQL`, con build, unitarias sin red, smoke y MySQL efímero ficticio.
+Solo ese job de integración arranca su propia base; los jobs Python no requieren MySQL.
+No se ejecuta Compose ni se usan datos Olist/credenciales del equipo; no se suben imágenes o
+artefactos. Las imágenes/paquetes pueden descargarse y consumen tiempo de los runners estándar.
+
 ## OpenSpec
 
 CLI fijada en `package.json`/`package-lock.json`; configuración en `openspec/config.yaml`.
+El override de seguridad en `package.json` fija la dependencia de ejecución de procesos de
+OpenSpec; el lock registra su distribución e integridad. No retirarlo por actualizar el lock:
+revisar primero los avisos y la compatibilidad. Motivo, alternativas y pasos de revisión en
+[la reparación T02](verification/T02.md#reparacion-seguridad-openspec).
 Instalación explícita local con descarga, sin scripts de instalación de dependencias:
 
 ```bash
@@ -222,7 +236,19 @@ Validación sin telemetría (PowerShell: `$env:OPENSPEC_TELEMETRY = "0"`):
 
 ```bash
 OPENSPEC_TELEMETRY=0 task spec:check
+npm run tooling:test
+npm audit --audit-level=high
 ```
 
 Validar estructura no prueba corrección del negocio ni aprobación de compañeros. Los cambios
 activos se mantienen sin archivar hasta la revisión/integración autorizadas.
+
+`tooling:test` comprueba las versiones efectivamente instaladas, argumentos de procesos y
+validación positiva/negativa con archivos ficticios temporales. En Windows añade una fixture
+`.cmd` propia: no ejecuta comandos aportados por usuarios ni usa datos reales. En otros sistemas
+esa comprobación se omite explícitamente, no se declara pasada.
+`npm audit` consulta el registro npm y envía el árbol de dependencias para buscar avisos conocidos;
+no envía datos de negocio ni publica código. Necesita red y su resultado puede cambiar con
+nuevos avisos o fallos del servicio: cero avisos no demuestra ausencia de vulnerabilidades.
+La ampliación de CI define estos controles en Linux y Windows con Node 24, manteniendo
+el nombre de control existente `OpenSpec`; su ejecución debe comprobarse en la revisión publicada.

@@ -1,4 +1,4 @@
-"""Isolated Docker MySQL integration of pending T05 source and T06, no Compose.
+"""Isolated Docker MySQL integration of this revision's T05 and T06, no Compose.
 
 David Lafuente (@davidlafuentem), assisted by OpenCode. Creates only per-run synthetic
 resources and redacted ignored evidence; no original CSVs, shared output or permanent account.
@@ -23,13 +23,16 @@ def environment_flags(keys):
     return [part for key in keys for part in ('-e', key)]
 
 
+def source_hashes(root, sources):
+    return {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in sources}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--extraction-project', type=Path, required=True)
     parser.add_argument('--data-dir', type=Path, help='Explicit real-Olist mode; existing verified originals, read-only')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    dependency = args.extraction_project.resolve()
     data_dir = args.data_dir.resolve() if args.data_dir else None
     original_hashes = None
     if data_dir:
@@ -41,20 +44,21 @@ def main():
             raise SystemExit('Real integration requires all nine verified original CSVs.')
     required = ('etl/src/extraction.py', 'etl/tests/fixtures/mysql-seed.sql')
     for name in required:
-        if not (dependency / name).is_file():
-            raise SystemExit('Missing T05 dependency; pass its verified worktree explicitly.')
+        if not (root / name).is_file():
+            raise SystemExit('Missing integrated T05 source; use the complete revision of this project.')
     import re
-    image = re.search(r'^\s+image:\s+(mysql:[^\s#]+)', (root / 'compose.yaml').read_text(), re.MULTILINE).group(1)
+    image = re.search(r'^\s+image:\s+(mysql:[^\s#]+)',
+                      (root / 'compose.yaml').read_text(encoding='utf-8'), re.MULTILINE).group(1)
     identity = uuid.uuid4().hex
     network, database, client, importer = (f't06-{label}-{identity}' for label in ('network', 'mysql', 'probe', 'import'))
     reports = root / '.artifacts/t06-mysql' / identity
     reports.mkdir(parents=True, mode=0o700)
     env = dict(os.environ, MYSQL_ROOT_PASSWORD=secrets.token_hex(24), MYSQL_PASSWORD=secrets.token_hex(24),
                MYSQL_USER='fixture', MYSQL_DATABASE='t06_fixture', MYSQL_HOST='mysql',
-               ETL_TIMEOUT_SECONDS='120', PYTHONPATH='/review:/dependency', T06_DISPOSABLE_FIXTURE='1')
+               ETL_TIMEOUT_SECONDS='120', T06_DISPOSABLE_FIXTURE='1')
     env['T06_OLIST_DISPOSABLE'] = '1'
     flags = [part for key in ('MYSQL_ROOT_PASSWORD', 'MYSQL_PASSWORD', 'MYSQL_USER', 'MYSQL_DATABASE',
-                              'MYSQL_HOST', 'ETL_TIMEOUT_SECONDS', 'PYTHONPATH', 'T06_DISPOSABLE_FIXTURE')
+                              'MYSQL_HOST', 'ETL_TIMEOUT_SECONDS', 'T06_DISPOSABLE_FIXTURE')
              for part in ('-e', key)]
     server_flags = environment_flags(MYSQL_SERVER_ENV)
     def run(arguments, *, stdin=None, timeout=180, check=True, label=None):
@@ -63,19 +67,18 @@ def main():
         for key in ('MYSQL_ROOT_PASSWORD', 'MYSQL_PASSWORD'):
             text = text.replace(env[key], '[redacted]')
         if label:
-            (reports / f'{label}.log').write_text(text)
+            (reports / f'{label}.log').write_text(text, encoding='utf-8')
         if check and process.returncode:
             raise RuntimeError(f'{label or arguments[0]} failed; inspect redacted T06 evidence.')
         return process
     sources = list((root / 'etl/publication').glob('*.py')) + list((root / 'queries').rglob('*.sql'))
-    sources += list((root / 'db/schema').glob('*.sql')) + [dependency / name for name in required]
-    sources += [Path(__file__), root / 'tests/python/probe_t06_mysql.py']
+    sources += list((root / 'db/schema').glob('*.sql')) + [root / name for name in required]
+    sources += [Path(__file__), root / 'tests/python/probe_t06_mysql.py', root / 'etl/publication/Dockerfile']
     if data_dir:
-        sources += [root / 'tests/python/probe_t06_olist.py', root / 'etl/publication/Dockerfile',
+        sources += [root / 'tests/python/probe_t06_olist.py',
                     root / 'scripts/import-olist.sh', root / 'scripts/lib.sh', root / 'data/SHA256SUMS']
     def hashes():
-        return {('t05/' + str(path.relative_to(dependency)) if path.is_relative_to(dependency)
-                 else str(path.relative_to(root))): hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
+        return source_hashes(root, sources)
     before = hashes()
     result = {'status': 'failed', 'run': identity, 'started_utc': datetime.now(timezone.utc).isoformat(),
               'mysql_image': image, 'sources_sha256': before, 'real_olist': bool(data_dir),
@@ -86,10 +89,8 @@ def main():
         run(['docker', 'image', 'inspect', image])
         run(['docker', 'image', 'inspect', 'olist-etl:t05-local'])
         publication_image = f'olist-etl:t06-check-{identity}'
-        if data_dir:
-            run(['docker', 'build', '--build-context', f'extraction={dependency / "etl"}',
-                 '-f', str(root / 'etl/publication/Dockerfile'), '-t', publication_image, str(root)],
-                label='publication-build', timeout=300)
+        run(['docker', 'build', '-f', str(root / 'etl/publication/Dockerfile'),
+             '-t', publication_image, str(root)], label='publication-build', timeout=300)
         network_attempted = True
         run(['docker', 'network', 'create', '--internal', network])
         database_attempted = True
@@ -124,8 +125,8 @@ def main():
                  *server_flags, '--entrypoint', 'bash', image, '/scripts/import-olist.sh'], label='import', timeout=900)
             sql = ''
         else:
-            sql = '\n'.join(path.read_text() for path in sorted((root / 'db/schema').glob('*.sql')))
-            sql += '\n' + (dependency / 'etl/tests/fixtures/mysql-seed.sql').read_text()
+            sql = '\n'.join(path.read_text(encoding='utf-8') for path in sorted((root / 'db/schema').glob('*.sql')))
+            sql += '\n' + (root / 'etl/tests/fixtures/mysql-seed.sql').read_text(encoding='utf-8')
         sql += "\nREVOKE ALL PRIVILEGES, GRANT OPTION FROM 'fixture'@'%';\nGRANT SELECT ON t06_fixture.* TO 'fixture'@'%';\n"
         run(['docker', 'exec', '-i', database, 'sh', '-c',
              'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot --default-character-set=utf8mb4 "$MYSQL_DATABASE"'],
@@ -139,15 +140,15 @@ def main():
         probe = run(['docker', 'run', '--rm', '--name', client, '--network', network, '--read-only',
                      '--tmpfs', f'/tmp:rw,noexec,nosuid,size={"512m" if data_dir else "64m"}', '-v', f'{root}:/review:ro',
                      '-v', f'{root / "queries"}:/queries:ro',
-                     '-v', f'{dependency / "etl/src"}:/dependency/src:ro', '--workdir', '/app' if data_dir else '/review',
-                     *runtime_flags, '--entrypoint', 'python', publication_image if data_dir else 'olist-etl:t05-local', '-B',
+                     '--workdir', '/app',
+                     *runtime_flags, '--entrypoint', 'python', publication_image, '-B',
                      f'/review/tests/python/probe_t06_{"olist" if data_dir else "mysql"}.py'], label='probe', timeout=1500)
         result['probe'] = json.loads(probe.stdout)
         assert result['probe']['status'] == 'passed'
         assert hashes() == before, 'Sources changed during integration'
         if data_dir:
             assert verify_inputs(root, data_dir)['csv_sha256'] == original_hashes, 'Original inputs changed'
-            result['publication_image'] = run(['docker', 'image', 'inspect', '--format', '{{.Id}}', publication_image]).stdout.strip()
+        result['publication_image'] = run(['docker', 'image', 'inspect', '--format', '{{.Id}}', publication_image]).stdout.strip()
         result['status'] = 'passed'
     finally:
         cleanup = []
@@ -170,7 +171,7 @@ def main():
         if not result['resources_removed']:
             result['status'] = 'cleanup_failed'
         result['finished_utc'] = datetime.now(timezone.utc).isoformat()
-        (reports / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+        (reports / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
         print(f'T06 MySQL {result["status"]}; evidence: {reports.relative_to(root) / "result.json"}')
         if not result['resources_removed']:
             raise RuntimeError('Isolated T06 resources not confirmed removed; inspect evidence.')

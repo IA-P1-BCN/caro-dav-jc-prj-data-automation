@@ -8,9 +8,11 @@ from decimal import Decimal
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import MagicMock, patch
 
+from etl.src import extraction
 from etl.publication.contract import ROOT
-from etl.publication.mysql_source import CONCEPTS, SOURCE_KEYS, load_checks, read_reference
+from etl.publication.mysql_source import CONCEPTS, SOURCE_KEYS, load_checks, make_producer, read_reference
 from etl.publication.quality import QualityError
 
 
@@ -34,6 +36,8 @@ class Cursor:
         else:
             self.description = [('id',), ('value',)]
             self.remaining = [('synthetic', self.owner.fingerprint_value)]
+        if sql == self.owner.missing_metadata_for:
+            self.description = self.owner.missing_metadata
 
     def fetchall(self):
         result, self.remaining = self.remaining, []
@@ -54,6 +58,8 @@ class Connection:
     in_transaction = True
     engine = 'InnoDB'
     fingerprint_value = Decimal('1.00')
+    missing_metadata_for = None
+    missing_metadata = None
 
     def __init__(self):
         self.blocking = [('synthetic blocking check', 0)]
@@ -136,6 +142,61 @@ class SourceTests(unittest.TestCase):
         with self.assertRaisesRegex(QualityError, 'count'):
             self.read(connection)
 
+    def test_empty_population_and_null_sums_are_preserved(self):
+        connection = Connection()
+        connection.reconciliation = [(name, Decimal(0), Decimal(0), Decimal(0)) if index not in (3, 4, 7)
+                                     else (name, None, None, None) for index, name in enumerate(CONCEPTS)]
+        reference = self.read(connection)
+        self.assertEqual(reference.counts, {'pedidos': 0, 'articulos': 0, 'pagos': 0})
+        self.assertTrue(all(value is None for value in reference.totals.values()))
+        self.assertTrue(connection.reader.closed)
+
+    def test_missing_cursor_metadata_has_a_controlled_reason(self):
+        for sql, message in (('blocking', 'blocking checks failed'), ('reconcile', 'interface changed'),
+                             ('SELECT * FROM `orders` ORDER BY order_id', 'column metadata is missing')):
+            for metadata in (None, []):
+                with self.subTest(sql=sql, metadata=metadata):
+                    connection = Connection()
+                    connection.missing_metadata_for = sql
+                    connection.missing_metadata = metadata
+                    with self.assertRaisesRegex(QualityError, message):
+                        self.read(connection)
+                    self.assertTrue(connection.reader.closed)
+
+    def test_controlled_callback_error_survives_t05_and_snapshot_is_cleaned(self):
+        connection = MagicMock()
+        connection.cursor.return_value.description = [('synthetic',)]
+        connection.cursor.return_value.fetchmany.return_value = []
+        settings = extraction.Settings('synthetic', 'fixture', 'not-a-real-password')
+        with patch.object(extraction, 'connect_mysql', return_value=connection), \
+             patch('etl.publication.mysql_source.read_reference', side_effect=QualityError('Synthetic source blocker.')):
+            producer = make_producer(settings, ROOT / 'queries', extraction=extraction)
+            with self.assertRaisesRegex(QualityError, '^Synthetic source blocker\\.$'):
+                producer()
+        connection.rollback.assert_called_once()
+        connection.close.assert_called_once()
+        connection.cursor.return_value.close.assert_called_once()
+
+    def test_uncontrolled_callback_failure_is_still_sanitized_by_t05(self):
+        connection = MagicMock()
+        connection.cursor.return_value.description = [('synthetic',)]
+        connection.cursor.return_value.fetchmany.return_value = []
+        settings = extraction.Settings('synthetic', 'fixture', 'not-a-real-password')
+        with patch.object(extraction, 'connect_mysql', return_value=connection), \
+             patch('etl.publication.mysql_source.read_reference', side_effect=RuntimeError('PRIVATE_SECRET')):
+            producer = make_producer(settings, ROOT / 'queries', extraction=extraction)
+            with self.assertRaisesRegex(extraction.ExtractionError, '^Extracción fallida;') as caught:
+                producer()
+        self.assertNotIn('PRIVATE_SECRET', str(caught.exception))
+        connection.rollback.assert_called_once()
+        connection.close.assert_called_once()
+
+    def test_source_hash_keys_are_relative_to_this_revision(self):
+        from check_t06_mysql import source_hashes
+        paths = [ROOT / 'etl/src/extraction.py', ROOT / 'etl/publication/quality.py']
+        hashes = source_hashes(ROOT, paths)
+        self.assertEqual(set(hashes), {'etl/src/extraction.py', 'etl/publication/quality.py'})
+
     def test_source_fingerprint_changes_with_source_values(self):
         first = self.read(Connection())
         connection = Connection()
@@ -146,7 +207,8 @@ class SourceTests(unittest.TestCase):
 
     def test_existing_t04_checks_are_rendered_not_reimplemented(self):
         directory = ROOT / 'queries'
-        queries = {name: (directory / f'{name}.sql').read_text() for name in ('pedidos', 'articulos', 'pagos')}
+        queries = {name: (directory / f'{name}.sql').read_text(encoding='utf-8')
+                   for name in ('pedidos', 'articulos', 'pagos')}
         checks, hashes = load_checks(directory, queries)
         self.assertIn('ref AS', checks['reconcile'])
         self.assertNotIn('__PEDIDOS__', checks['blocking'])
@@ -154,9 +216,28 @@ class SourceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)
             (path / 'checks').mkdir()
-            (path / 'checks/blocking.sql').write_text('SELECT 1;')
+            (path / 'checks/blocking.sql').write_text('SELECT 1;', encoding='utf-8')
             with self.assertRaisesRegex(QualityError, 'interface changed'):
                 load_checks(path, queries)
+
+    def test_residual_placeholder_with_digits_or_underscores_is_rejected(self):
+        queries = {name: 'SELECT 1;' for name in ('pedidos', 'articulos', 'pagos')}
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)
+            (path / 'checks').mkdir()
+            for token in ('__UNKNOWN2__', '__UNKNOWN_FIELD__'):
+                (path / 'checks/blocking.sql').write_text(
+                    '__PEDIDOS__ __ARTICULOS__ __PAGOS__ ' + token, encoding='utf-8')
+                with self.assertRaisesRegex(QualityError, 'Unresolved T04'):
+                    load_checks(path, queries)
+
+    def test_trailing_sql_comment_is_rejected_before_rendering_or_execution(self):
+        for suffix in (' -- categoría de ejemplo', ' -- categoría con ;', '\n/* categoría */'):
+            with self.subTest(suffix=suffix):
+                queries = {name: 'SELECT 1;' for name in ('pedidos', 'articulos', 'pagos')}
+                queries['articulos'] += suffix
+                with self.assertRaisesRegex(QualityError, 'semicolon and no trailing comment'):
+                    load_checks(ROOT / 'queries', queries)
 
 
 if __name__ == '__main__':

@@ -37,8 +37,10 @@ def load_checks(directory, queries):
             token = f'__{dataset.upper()}__'
             if sql.count(token) != 1:
                 raise QualityError('T04 check interface changed; review before publishing.')
+            if query.count(';') != 1 or not query.strip().endswith(';'):
+                raise QualityError('T04 query must end with a semicolon and no trailing comment for CTE embedding.')
             sql = sql.replace(token, query.strip().removesuffix(';'))
-        if re.search(r'__[A-Z]+__', sql):
+        if re.search(r'__[A-Z0-9_]+__', sql):
             raise QualityError('Unresolved T04 check placeholder.')
         checks[name] = sql
         hashes[f'{name}.sql'] = hashlib.sha256(raw).hexdigest()
@@ -58,6 +60,8 @@ def _native(value):
 def _fingerprint(cursor, table, keys):
     # Internal allowlist only, never identifiers supplied through environment/CLI.
     cursor.execute(f'SELECT * FROM `{table}` ORDER BY {keys}')
+    if not cursor.description:
+        raise QualityError('Source fingerprint column metadata is missing.')
     digest = hashlib.sha256()
     digest.update(json.dumps([column[0] for column in cursor.description], separators=(',', ':')).encode())
     digest.update(b'\n')
@@ -82,11 +86,11 @@ def read_reference(connection, checks, hashes):
         version = cursor.fetchone()[0]
         cursor.execute(checks['blocking'])
         blocking = cursor.fetchall()
-        if (tuple(column[0] for column in cursor.description) != ('comprobacion', 'problemas')
+        if (tuple(column[0] for column in (cursor.description or ())) != ('comprobacion', 'problemas')
                 or not blocking or any(value != 0 for _, value in blocking)):
             raise QualityError('T04 source blocking checks failed; no publication.')
         cursor.execute(checks['reconcile'])
-        if tuple(column[0] for column in cursor.description) != ('concepto', 'salida', 'origen', 'diferencia'):
+        if tuple(column[0] for column in (cursor.description or ())) != ('concepto', 'salida', 'origen', 'diferencia'):
             raise QualityError('T04 reconciliation interface changed.')
         rows = cursor.fetchall()
         if len(rows) != len(CONCEPTS) or {row[0] for row in rows} != set(CONCEPTS):
@@ -119,12 +123,23 @@ def read_reference(connection, checks, hashes):
 
 
 def make_producer(settings, queries_directory, *, extraction):
-    """Inject T05's module, keeping synthetic T06 tests independent of its pending merge."""
+    """Reuse integrated T05; relay only controlled quality failures after snapshot cleanup."""
     queries = extraction.load_queries(queries_directory)
     checks, hashes = load_checks(queries_directory, queries)
     hashes['extraction.py'] = hashlib.sha256(Path(extraction.__file__).read_bytes()).hexdigest()
     def producer():
+        failure = None
         def consume(connection, tables):
-            return tables, read_reference(connection, checks, hashes)
-        return extraction.extract(settings, queries, consume_snapshot=consume)
+            nonlocal failure
+            try:
+                return tables, read_reference(connection, checks, hashes)
+            except QualityError as error:
+                # T05 deliberately sanitizes callback exceptions. Do not change its API or
+                # let driver/system errors through: relay only this controlled T06 error.
+                failure = error
+                return None
+        result = extraction.extract(settings, queries, consume_snapshot=consume)
+        if failure is not None:
+            raise failure
+        return result
     return producer

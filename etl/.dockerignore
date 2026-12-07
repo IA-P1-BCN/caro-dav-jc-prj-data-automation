@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!requirements.lock
+!main.py
+!src/
+!src/*.py

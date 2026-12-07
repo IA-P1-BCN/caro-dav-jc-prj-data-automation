@@ -17,6 +17,7 @@ fichero. Lee solo lo que necesites. Base compartida de T02 (#2).
 | escribir consultas, la ETL o el dashboard | la especificación de arriba, [queries/README.md](queries/README.md) y [docs/data-provenance.md](docs/data-provenance.md) |
 | verificar o dejar evidencias | `docs/verification/<tarea>.md` |
 | instalar Python, ejecutar notebooks, pruebas o CI | [docs/development.md](docs/development.md) |
+| preparar o verificar extracción ETL | [etl/README.md](etl/README.md) y [docs/verification/T05.md](docs/verification/T05.md) |
 | automatizar tarjetas del Project | [docs/project-automation.md](docs/project-automation.md) |
 
 ## Reglas que no se saltan
@@ -41,7 +42,8 @@ fichero. Lee solo lo que necesites. Base compartida de T02 (#2).
 ## Comandos
 `task --list` muestra todos. `task demo` cubre infraestructura/importación, no el EDA.
 `task lint` / `task test`: infraestructura existente. `task python:lint` / `task python:test`:
-tooling, T01 y fixtures del dashboard. `task eda:setup` prepara EDA (descarga paquetes);
+tooling, T01, fixtures del dashboard y pruebas unitarias ETL sin MySQL. Los comandos Docker
+de T05 son explícitos y separados (`task --dir etl --list`). `task eda:setup` prepara EDA (descarga paquetes);
 `task eda:run` verifica datos locales y escribe solo una copia ignorada. `task spec:check`
 valida OpenSpec tras `npm ci --ignore-scripts`. CI y automatización no se declaran activas hasta
 observar su ejecución real; un AGENTS.md no impone protecciones de GitHub por sí mismo.

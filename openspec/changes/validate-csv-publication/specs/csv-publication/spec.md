@@ -59,3 +59,16 @@ a implementar sus fórmulas. Credenciales y detalles arbitrarios del driver no S
 #### Scenario: An extraction query silently omits legitimate payments
 - **WHEN** su resultado difiere de la referencia independiente dentro de esa instantánea
 - **THEN** se bloquea la activación del conjunto y se conserva la generación anterior
+
+### Requirement: Controlled operational diagnostics
+El CLI SHALL explicar la causa controlada de un bloqueo de calidad, contrato, publicación o
+exclusión, sin mostrar valores individuales, secretos o detalles arbitrarios del driver/sistema.
+
+#### Scenario: Source quality fails within the extraction callback
+- **WHEN** la conciliación T04 detecta una diferencia dentro de la instantánea T05
+- **THEN** se cierra la transacción y el CLI devuelve salida fallida con el motivo controlado
+- **AND** se conserva la generación previa sin publicar detalles del driver
+
+#### Scenario: An arbitrary system error contains sensitive details
+- **WHEN** falla una operación con una excepción no controlada
+- **THEN** el CLI muestra un mensaje genérico sin valores del error ni traceback

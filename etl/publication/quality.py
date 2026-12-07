@@ -1,7 +1,7 @@
 """Validate native extracted tables without repair, deduplication or rounding.
 
 David Lafuente (@davidlafuentem), assisted by OpenCode. Caller supplies an independent
-source reference; the MySQL/snapshot adapter remains blocked on integration of T05.
+source reference; the MySQL adapter reads independent evidence within T05's snapshot.
 """
 
 from collections import defaultdict
@@ -25,7 +25,7 @@ class SourceReference:
     totals: dict[str, Decimal | None]
     foreign_key_errors: int
     hashes: dict[str, str]
-    kind: str  # 'synthetic' in fixtures, 'mysql' only in the future real adapter
+    kind: str  # 'synthetic' in fixtures, 'mysql' in the integrated read-only adapter
     snapshot: dict | None = None
 
 
@@ -62,7 +62,9 @@ def _value(value, field, location):
             raise QualityError(f'{location}: invalid exact monetary precision/notation.') from None
     if field.rule.startswith('Mayor que cero') and value <= 0:
         raise QualityError(f'{location}: must be greater than zero.')
-    if field.rule.startswith('Mayor o igual que cero') and value < 0:
+    if field.rule.startswith('Mayor o igual que cero') and (
+        value < 0 or (isinstance(value, Decimal) and value.is_signed())
+    ):
         raise QualityError(f'{location}: must be nonnegative.')
     return value
 

@@ -10,9 +10,12 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .contract import ROOT
+from etl.src import extraction
+
+from .contract import ContractError, ROOT
 from .mysql_source import make_producer
-from .store import publish
+from .quality import QualityError
+from .store import PublicationError, publish
 
 
 def code_identity():
@@ -32,8 +35,6 @@ def main(argv=None):
     parser.add_argument('--output-dir', type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        # T05 owns this module; supplied on PYTHONPATH until integration, never copied here.
-        from src import extraction
         settings = extraction.Settings.from_env(os.environ)
         producer = make_producer(settings, args.queries_dir, extraction=extraction)
         revision, dirty = code_identity()
@@ -41,9 +42,13 @@ def main(argv=None):
         print(json.dumps({'status': 'published', 'generation': manifest['id_ejecucion'],
                           'rows': {Path(name).stem: info['filas'] for name, info in manifest['archivos'].items()}}))
         return 0
+    except (QualityError, PublicationError, ContractError, extraction.ExtractionError) as error:
+        # Only these project-owned exception types carry controlled, value-free messages.
+        print(f'Publicación bloqueada: {error}', file=sys.stderr)
+        return 1
     except Exception:
         # Driver/OS errors may contain secrets, paths or values; do not dump a traceback.
-        print('Publicación no completada; revisar configuración, dependencia T05, acceso y comprobaciones. '
+        print('Publicación no completada; revisar configuración, acceso y comprobaciones. '
               'No se activa una preparación parcial.', file=sys.stderr)
         return 1
 
