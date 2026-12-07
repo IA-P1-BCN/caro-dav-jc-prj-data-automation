@@ -18,6 +18,7 @@ fichero. Lee solo lo que necesites. Base compartida de T02 (#2).
 | verificar o dejar evidencias | `docs/verification/<tarea>.md` |
 | instalar Python, ejecutar notebooks, pruebas o CI | [docs/development.md](docs/development.md) |
 | preparar o verificar extracción ETL | [etl/README.md](etl/README.md) y [docs/verification/T05.md](docs/verification/T05.md) |
+| verificar el recorrido integrado en Mac o preparar permisos/cuenta lectora | [docs/verification/T10.md](docs/verification/T10.md) y [docs/setup-docker.md](docs/setup-docker.md) |
 | automatizar tarjetas del Project | [docs/project-automation.md](docs/project-automation.md) |
 
 ## Reglas que no se saltan
@@ -40,7 +41,9 @@ fichero. Lee solo lo que necesites. Base compartida de T02 (#2).
   conciliaciones y salidas agregadas antes de incorporarlas al notebook versionado.
 
 ## Comandos
-`task --list` muestra todos. `task demo` cubre infraestructura, importación, publicación ETL y dashboard; no el EDA.
+`task --list` muestra todos. `task demo` cubre infraestructura, importación, publicación y dashboard;
+no el EDA. Antes exige reemplazar las tres contraseñas de ejemplo. La preparación root de salida
+solo admite una raíz vacía: nunca cambiar permisos recursivos o borrar bloqueos como reparación.
 `task lint` / `task test`: infraestructura existente. `task python:lint` / `task python:test`:
 tooling, T01, fixtures del dashboard y pruebas unitarias ETL sin MySQL. Los comandos Docker
 de T05 son explícitos y separados (`task --dir etl --list`). `task eda:setup` prepara EDA (descarga paquetes);

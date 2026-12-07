@@ -435,6 +435,73 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
 - Respuesta punto por punto en `docs/verification/T08.md`. No se publican comentarios ni se
   cierra #8 sin autorización.
 
+## 2026-12-07 · T10: inicio desde main actualizado y revisión de dependencias
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. El usuario solicita comenzar
+  #10 tras hacer pull. Se actualiza main por avance directo a `126e9ca` y se crea worktree/rama
+  `test/10-mac-delivery-verification`, sin tocar las ramas de entregas previas. T06/T08 ya están
+  integradas; T09/Windows sigue abierta con Carolay. No se declara terminada la revisión de PR #21
+  iniciada previamente; se inspecciona el estado integrado y su revisión registrada en GitHub.
+- Preparación local Mac arm64/macOS 27.2.1, Python 3.12.11, Docker Engine 29.6.1, Compose 5.3.0,
+  Task 3.54.0. `.venv` propia desde el lock dev, pip check correcto, npm sin scripts de instalación.
+- Baseline: **240 tests correctos**, siete escenarios y tres controles T01 correctos, Ruff correcto,
+  cuatro cambios OpenSpec válidos; cuatro tests Node correctos, batch Windows omitido explícitamente,
+  npm audit sin avisos conocidos. CI main `47803301524` completa/correcta para `126e9ca`.
+  Son pruebas ficticias y CI de componentes; no recorrido real conjunto Olist/Compose.
+- Bloqueo verificado en lectura: Compose construye la imagen de diagnóstico T05 y no ejecuta
+  el publicador T06. No se cambia infraestructura de Juan Carlos desde esta issue sin acordar
+  propietario/alcance. Pendientes configuración final, salida/permisos, evidencia Windows,
+  contraste SQL de filtros, licencia en origen y explicación conjunta del equipo.
+- Procedimiento y matriz de aceptación inicial en `docs/verification/T10.md`, enlazado desde
+  README. Readiness Project incompleta y tarjeta #10 observada Todo; activación/excepción temporal
+  pendientes de acuerdo. Sin mutaciones del Project, servicios compartidos o recursos cloud.
+- No se copian originales/credenciales, no se arranca Compose y no se importan/publican datos.
+  Sin commit/push/PR, comentarios remotos o merge. Siguiente paso: acordar integración Compose
+  con Juan Carlos y coordinación de evidencia T09 antes de afirmar verificación global.
+
+## 2026-12-07 · T10: integración Compose acordada y recorrido real en Mac
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. El usuario comunica el acuerdo
+  con Juan Carlos para realizar nosotros la integración y autoriza implementarla. Alcance T10:
+  conectar bloques existentes, preparar cuenta/almacenamiento exclusivos, probar y documentar;
+  sin cambiar SQL productivo, esquemas, indicadores, dashboard o datos originales.
+- Compose ejecuta T06 con una cuenta SELECT-only separada. Root queda en servidor/provisión;
+  lector sin credenciales y salida `ro`. Se rechazan cuentas existentes con otros privilegios,
+  sin reset/reparación automática. Inicialización root solo de una raíz vacía, UID/GID 10001,
+  sin recursión ni permisos generales. Task construye base T05/publicador en orden; `task demo`
+  completa importación, comprobaciones, publicación y dashboard. Configuración de ejemplo se
+  rechaza antes de arrancar; entornos, puertos y directorios de revisión son aislables.
+- Baseline final: **244 tests Python**, **28 Bats**, Ruff, ShellCheck y **5 cambios OpenSpec**
+  correctos. Los cuatro tests nuevos de permisos no cambian ownership real del host; Bats
+  simula MySQL. La integración usa procesos/contenedores reales y comprueba los códigos precisos.
+- Primer arnés ficticio falló por no añadir al path el directorio que prepara Streamlit CLI:
+  se corrigió el arnés, no la aplicación, y se exige revisar excepciones antes de mover filtros.
+  La limpieza pasó también en el fallo. Repeticiones ficticias `2b79cf2760b54c03ac2cc6fa8cfee786`
+  y final con espacios `b47523eaa3e14813a375cb3f3169b08b` correctas. Negativo controlado explica
+  fallo T04 sin cambiar la generación anterior; DML del lector denegado 1142 y montaje ro EROFS 30.
+- Olist real con `task demo`: runs `cb1e10a8f154494c8b994dfd120952db` y final con rutas con espacios
+  `fcb1166dc7694b7d837dfc1a47311e89`, ambos correctos. Se importaron copias idénticas propias de
+  los nueve originales verificados; originales intactos. **96.478 pedidos / 110.197 artículos /
+  100.756 registros de pago**, **15.422.461,77 BRL en pagos**. Dos generaciones con iguales CSV,
+  reinicio conservado y recursos Docker exclusivos retirados. Evidencia por revisión/huellas en
+  `.artifacts/t10-compose/<id>/result.json` ignorado; no se publican credenciales, CSV ni informes.
+- Cinco indicadores de la interfaz coinciden con SQL independiente en población completa, SP,
+  enero 2017 y enero 2017/SP. Se ejecuta AppTest dentro del contenedor lector real y se generan
+  cuatro gráficos por selección. No equivale a inspección visual en navegador ni a contrastar
+  por separado todos sus puntos/categorías reales; ese pendiente se conserva explícito.
+- Guía única de uso actualizada, README/AGENTS enlazados y acuerdo físico sin estados obsoletos.
+  Procedimiento y valores observados: `docs/verification/T10.md`; oráculo SQL solo para pruebas,
+  sin sustituir el contrato T01. Nuevos comandos no despliegan ni publican recursos remotos.
+- Pendientes: revisión visual/gráficos, Windows T09 de Carolay, licencia contrastada en origen,
+  explicación conjunta y revisión/publicación autorizadas. CI main anterior no valida este diff.
+  Readiness Project incompleta y tarjeta Todo sin modificar. Sin commit, push, PR, comentarios,
+  cambios de secrets/settings o merge. No se cierra ni se marca Done #10.
+- Después de revisar resultados y límites, el usuario autoriza CP en la rama T10. Se prepara
+  publicación únicamente de código, fixtures de prueba y documentación; CSV originales/salida,
+  credenciales e informes permanecen ignorados. No existe PR T10 y no se autoriza abrirla con CP;
+  el push de esta rama por sí solo no activa el workflow actual. Revisión e integración quedan
+  pendientes, sin cerrar #10 ni cambiar tarjetas, configuraciones o secretos.
+
 ## 2026-12-07 · T09: recorrido completo con Olist real en Windows
 
 - Ejecutados los siete pasos de #9 en Windows 11 con Docker 29.10.1 y Compose v5.8.1, desde un
@@ -490,3 +557,60 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   activa. Repetirlo publica otra generación y conserva la anterior.
 - `queries/README.md` deja escrito que nada puede ir detrás del `;` final y que las columnas de
   `blocking.sql` y `reconcile.sql` son interfaz de T06.
+
+## 2026-12-07 · T10: reconciliación con #23 y preparación de PR
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode, incorpora main `a743a54` sobre
+  la rama T10 publicada en `4e0672a`. Conserva las secciones completas de ambas bitácoras y la
+  evidencia T09 de Carolay. Se mantienen `publisher`, `etl:publish`, diagnóstico T05 y comandos
+  de Juan Carlos; `etl:run` es solo alias, no una segunda implementación.
+- Contraste independiente ampliado a las series de los cuatro gráficos, ambos rankings y
+  meses sin pedidos. Seis regresiones ficticias prueban discrepancias específicas. Resultados:
+  250 tests Python, Ruff, 28 Bats, ShellCheck y 5 cambios OpenSpec correctos; tooling Node:
+  4 correctos y 1 omitido por ser exclusivo de Windows.
+- Recorrido ficticio final `cf41006e36734ea7a7cff653fba2e640` y real
+  `8e3a1584c9874aa99691ab483f971db2`: correctos, mismas huellas de fuentes, SQL/gráficos/filtros,
+  permisos exactos, repetición/reinicio y limpieza UUID comprobados. Datos reales y resultados
+  detallados en `docs/verification/T10.md`; evidencia privada ignorada, no publicada.
+- La primera captura mostraba solo carga: no era prueba visual. Se sustituye el método de
+  captura por espera explícita de indicadores/gráficos. El PNG final de Chrome se inspecciona:
+  contenido real renderizado; algunas etiquetas largas abreviadas. No se afirma prueba manual
+  de usabilidad ni otra resolución. No se cambia el dashboard de Carolay.
+- Declaración de autoría Olist/licencia CC BY-NC-SA 4.0 contrastada en la fuente Kaggle;
+  procedencia actualizada sin confundir licencia del dataset y código.
+- Pendientes: diferencias actuales de permisos/comandos en Windows, explicación conjunta,
+  revisión de compañeros e integración. Readiness Project incompleta; tarjeta #10 Todo sin
+  mutaciones. CI de main no valida este diff. Se prepara PR parcial con `Refs #10`.
+- El usuario autoriza commit, push y abrir PR a main con Juan Carlos y Carolay como revisores,
+  tras informar de historial remoto, notificaciones y ejecución de CI. Sin autorización de
+  merge, cierre de issue, tarjetas, secretos o configuración. La CI del SHA que se publique
+  se comprobará por separado; los resultados anteriores son locales con huellas verificadas.
+
+## 2026-12-07 · T10: correcciones de migración tras revisión de Juan Carlos
+
+- Revisión sobre `14c6e3a` de PR #24: Juan Carlos detecta incompatibilidad con `.env` y salidas
+  anteriores. Se reproducen sin tocar su entorno: interpolación bloqueada sin credenciales lectoras,
+  rechazo de salida no vacía y pérdida de selección del archivo al pasar un argumento de Task.
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode, corrige el ancla Compose para
+  permitir inspección/parada sin lector configurado; publicar mantiene validaciones obligatorias.
+  Task usa una única plantilla evaluada por tarea y exporta la misma ruta que interpola. La
+  primera solución con `env:` global aún fallaba si existía otra exportación: una regresión
+  reproduce ese conflicto y la solución final pasa. Se sustituye un merge de mapas YAML no
+  aceptado por el parser de Task por un ancla escalar, sin duplicar la orden autorizada.
+- Preparación prueba acceso real en un hijo UID/GID 10001, sin grupos suplementarios; reutiliza
+  salidas accesibles sin cambiar permisos/contenido y solo inicializa una raíz vacía inaccesible.
+  Montajes reales `c0006037698d4e358c072e932017a276`: correctos en volumen Linux aislado y bind
+  del host; conservación y denegación específica verificadas, volumen retirado. No acredita
+  un host Linux nativo completo ni Windows. Se documenta el efecto del modo 0700 para el host.
+- Primer demo con archivo de ejemplo se detiene antes de Docker; backups y mensajes usan la
+  ruta elegida. SQL de revisión aporta posición del ranking y detecta desempates incorrectos.
+  Se actualizan migración y referencias a T09 preservando su evidencia histórica.
+- Comprobaciones locales: 263 tests Python correctos, Ruff correcto; 28 Bats, ShellCheck y 5
+  cambios OpenSpec correctos. Recorridos Compose finales ficticio `878afda541e0477db2fa7c564fd19318`
+  y real `78e16706ac3b48aba1cdc10f351ed5a2`: correctos, huellas de fuentes coincidentes y limpieza
+  UUID comprobada. Captura final real inspeccionada: cinco indicadores y cuatro gráficos completos,
+  con las limitaciones visuales de T10. Guía, informes identificados y resultados en `docs/verification/T10.md`.
+- La CI de `14c6e3a` pasó cinco jobs, pero no verifica estas correcciones locales. El usuario
+  autoriza CP de la corrección en la misma rama; no incluye comentarios, solicitud de revisión,
+  cambio de tarjetas o merge. Pendientes: observar CI del nuevo SHA, revisión de compañeros,
+  Windows actual y explicación conjunta del equipo.

@@ -20,11 +20,12 @@ flowchart LR
 | **③ ETL** | Python ejecuta las consultas, valida claves, nulos e importes y publica los tres CSV juntos. | Si algo no cuadra con el origen, no se publica nada. |
 | **④ Dashboard** | Streamlit lee la generación de CSV que el ETL tenga activada y muestra 5 indicadores y 4 gráficos, con filtros por fecha y estado del cliente. | Responde preguntas de negocio sin tocar la base de datos. |
 
-Hoy funcionan ① y ②. El ETL (③) valida y publica, como entrega parcial. El dashboard (④) lee esa publicación
-—selector, generación y manifiesto— y comprueba los archivos antes de calcular; si todavía no hay ninguna
-generación, avisa de que no hay datos válidos y enseña datos de demostración. El recorrido completo con Olist
-real sobre Docker está verificado en Windows ([T09](docs/verification/T09.md)): las cifras y los gráficos
-cuadran con SQL. Desde entonces `task demo` también publica con el ETL y abre el dashboard. En Mac queda pendiente ([#10](https://github.com/IA-P1-BCN/caro-dav-jc-prj-data-automation/issues/10)).
+Los cuatro bloques están implementados. T10 conecta Compose al publicador validado y al lector real;
+su verificación integrada y las limitaciones vigentes están en [T10](docs/verification/T10.md).
+En Compose el dashboard exige datos publicados: no sustituye una salida ausente por demostraciones.
+Fuera de esa configuración, conserva la demostración ficticia identificada de T07.
+La evidencia Windows entregada está en [T09](docs/verification/T09.md): verifica `49bd22f`,
+con publicación manual. No acredita todavía los ajustes posteriores de cuenta/permisos de T10.
 
 Las reglas de cada paso (columnas, claves, indicadores) están en la
 [especificación](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md).
@@ -33,11 +34,25 @@ Las reglas de cada paso (columnas, claves, indicadores) están en la
 Necesitas Docker con Compose v2 y [Task](https://taskfile.dev).
 
 ```bash
-task demo        # recorrido completo: .env, dataset, MySQL, importación, comprobaciones, ETL y dashboard en http://127.0.0.1:8501
+task env:copy    # conserva un archivo privado existente; el ejemplo NO contiene contraseñas utilizables
+```
+
+En `.env`, establece tres contraseñas distintas: `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD` y
+`MYSQL_ETL_PASSWORD`. La del lector ETL necesita al menos 32 letras/números/guion/guion bajo.
+No publiques ese archivo. Después:
+
+```bash
+task demo        # datos verificados → importación → controles → publicación → dashboard
 task --list      # todos los comandos
 ```
 
-Paso a paso y solución de problemas: [docs/setup-docker.md](docs/setup-docker.md).
+Abre `http://localhost:8501` (o el puerto configurado). Repetir conserva MySQL y las generaciones
+anteriores: no acumula filas, pero publica una generación nueva. Se comprueba la cuenta de lectura
+existente sin cambiar su contraseña o ampliar privilegios. Si falla publicación, el comando se
+detiene; no activa una preparación parcial ni borra la última salida válida.
+
+El recorrido descarga datos/imágenes y crea recursos Docker locales. No despliega ni publica nada
+en Internet. Paso a paso y solución de problemas: [docs/setup-docker.md](docs/setup-docker.md).
 
 ## Más información
 - [Especificación de datos (T01)](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md)
@@ -51,6 +66,8 @@ Paso a paso y solución de problemas: [docs/setup-docker.md](docs/setup-docker.m
 - [Entorno Python y notebooks](docs/development.md) y [comprobación T02](docs/verification/T02.md)
 - [Bitácora](docs/project-log.md) y [estado de automatización](docs/project-automation.md)
 - [Acuerdos del equipo](AGENTS.md) y [evidencias de verificación](docs/verification/)
+- [Verificación global en Mac (T10)](docs/verification/T10.md): versión,
+  comprobaciones ejecutadas y pendientes de aceptación de la entrega.
 
 Equipo: Juan Carlos ([@jcxk](https://github.com/jcxk)), Carolay ([@carovasq](https://github.com/carovasq))
 y David Lafuente ([@davidlafuentem](https://github.com/davidlafuentem)).

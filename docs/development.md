@@ -15,7 +15,7 @@ Carlos y dashboard de Carolay sin modificar sus dependencias, Dockerfile o códi
   transitivas pueden diferir; ejecutar y registrar siempre el perfil documentado. No editar locks
   manualmente ni afirmar equivalencia de entornos solo por compartir dependencias directas.
 - Datos/indicadores: especificación T01 enlazada en AGENTS.md. Hashes de entrada: `data/SHA256SUMS`.
-- Servicios ratificados: `mysql`, `etl`, `dashboard`; herramientas `fetch`/`importer`. Se conservan
+- Servicios ratificados: `mysql`, `etl` (diagnóstico), `publisher` y `dashboard`; herramientas `fetch`/`importer`. Se conservan
   `data/raw/` y `output/`; el acuerdo físico de generaciones figura en la sección siguiente. T02 no
   implementa ETL ni cambia Compose. El nombre del notebook de T11 es `analysis/olist_eda.ipynb`.
 
@@ -23,11 +23,14 @@ Carlos y dashboard de Carolay sin modificar sus dependencias, Dockerfile o códi
 
 ## Acuerdo de publicación y lectura de CSV · T06–T07/T08
 
-**Diseño autorizado por el usuario el 2026-12-03; todavía no implementado ni probado.**
+**Diseño autorizado el 2026-12-03; publicación T06 y lector T08 implementados e integrados.**
+T10 conecta el recorrido Compose y verifica su comportamiento. Resultados y limitaciones de cada
+entorno se conservan en [T10](verification/T10.md) y [T09/Windows](verification/T09.md); no se
+presenta una prueba ficticia o de componente como verificación completa del entorno final.
 Esta sección es la fuente del acuerdo físico de rutas y selección. Las columnas, reglas de
 validación y exigencias de trazabilidad siguen únicamente en la especificación T01. La
-aceptación del usuario no se presenta como aprobación ya emitida por Caro o Juan Carlos;
-el dashboard debe revisar este acuerdo antes de integrarlo.
+aceptación del diseño no se confunde con verificación de una plataforma; las implementaciones
+se entregaron en T06/T08 y las evidencias del recorrido final se registran por entorno.
 
 Una **generación** es el conjunto de tres CSV preparado y validado en una misma ejecución.
 El fichero `actual.json` es un selector de carpeta, no una prueba de validación ni un dato
@@ -59,16 +62,15 @@ por ejecución. No admite barras, puntos, rutas absolutas ni enlaces fuera de es
    generaciones publicadas. Una generación publicada no se vuelve a modificar.
 2. T06 valida los tres CSV según T01 y registra su trazabilidad para esa misma ejecución.
    Solo después deja disponible la carpeta completa `output/generaciones/<id>/`.
-   El formato de esos metadatos se concretará con el lector en T06/T07/T08; no se inventa
-   otro esquema de indicadores o datos desde T02.
+   El formato ejecutable procede de `etl/publication/store.py`; el lector T08 comprueba esa
+   interfaz. No se inventa otro esquema de indicadores o datos desde la documentación.
 3. T06 prepara un JSON temporal **junto a `actual.json`, en el mismo sistema de archivos**,
    lo cierra y sustituye `actual.json` mediante una operación de reemplazo. No escribe
    progresivamente sobre el selector en uso. Si la preparación/validación/reemplazo falla,
    no activa el conjunto nuevo ni altera el selector anterior.
-4. **T07/T08 (Caro)** lee `actual.json` una sola vez por carga completa del dashboard,
-   comprueba el identificador y lee los tres CSV de esa misma carpeta. Si el selector
-   cambia durante la lectura, termina usando el conjunto que eligió al principio.
-   La caché, si existe, debe distinguir el identificador de generación.
+4. **T07/T08 (Caro)** comprueba el identificador y lee los tres CSV de esa misma generación,
+   fijada durante la sesión. Cambiar filtros no cambia de generación; si el ETL activa otra,
+   se avisa y el usuario puede pedirla con el botón de la pantalla. La caché distingue su identidad.
 5. Si todavía no hay selector, muestra «No hay datos válidos disponibles». Si el selector
    es ilegible o señala una carpeta incompleta/inválida, informa del error sin mezclar
    archivos ni buscar silenciosamente CSV sueltos en `output/`. Puede conservar una
@@ -81,19 +83,23 @@ por ejecución. No admite barras, puntos, rutas absolutas ni enlaces fuera de es
    una de ellas. Limpieza y recuperación operativa requieren un procedimiento acordado;
    no forman parte de esta actualización documental.
 
-En Compose, `./output` del equipo se monta en `/app/output`: ETL con escritura y dashboard
-con lectura solamente. Esa configuración ya existe; T02 no la cambia. Los CSV sueltos
-que pueda utilizar hoy el dashboard no se consideran una implementación de este protocolo.
-Durante la adaptación no se activa un escritor nuevo contra un lector antiguo.
+En Compose, `./output` se monta por defecto en `/app/output`: ETL con escritura y dashboard
+con lectura solamente. `OLIST_OUTPUT_DIR` permite una carpeta exclusiva para revisión. T10 conecta
+el publicador y la comprobación de acceso como UID/GID 10001, con preparación solo de una raíz
+vacía inaccesible; reutiliza las salidas ya accesibles sin cambiar sus permisos. No cambia recursivamente salidas
+existentes ni activa un escritor nuevo contra un lector antiguo. El modo Compose exige una
+publicación; el modo demostración independiente de T07 sigue identificado como ficticio.
 
-### Qué queda por implementar y comprobar
+### Qué queda por comprobar en cada entorno
 
-T06 implementa preparación, validación, trazabilidad, exclusión y activación; T07/T08 adapta
-el lector y los mensajes. No se tocan esas implementaciones desde T02. Las pruebas deben
-demostrar lectura de una sola generación, fallo sin perder la anterior, primer arranque,
-selector inválido, dos publicadores y lectura durante actualización en Mac/Windows con
-el almacenamiento Docker utilizado. El reemplazo previsto no es una garantía ya verificada
-de atomicidad o durabilidad frente a pérdida eléctrica.
+T06 implementa preparación, validación, trazabilidad, exclusión y activación; T07/T08 implementa
+lector y mensajes. Sus pruebas ficticias no sustituyen el recorrido de cada plataforma.
+T10/Mac y T09/Windows registran recursos, permisos, montajes, lectura de una generación,
+conservación ante fallo y reinicio, y los contrastes con origen real. T09 ya aporta el recorrido
+Windows de su revisión histórica; siguen pendientes las diferencias actuales de cuenta,
+permisos y comandos de T10. Recuperación fuera de fixtures no queda acreditada por esos recorridos.
+El reemplazo del selector
+no garantiza durabilidad frente a pérdida eléctrica o soporte NFS/SMB.
 
 ## Instalación local
 

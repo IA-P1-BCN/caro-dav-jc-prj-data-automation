@@ -1,10 +1,31 @@
 # Automatización de tarjetas · Auditoría T02
 
 David Lafuente (@davidlafuentem), con asistencia de OpenCode. Auditoría de solo lectura realizada
-el 2026-12-02 y actualizada el 2026-12-03; no configura credenciales, reglas ni estados.
+el 2026-12-02 y actualizada el 2026-12-03 y 2026-12-07; no configura credenciales, reglas ni estados.
 Verificar de nuevo antes de activar.
 
-## Estado actual comprobado · 2026-12-03
+## Estado comprobado para T10 · 2026-12-07
+
+- Se confirma el Project de la organización IA-P1-BCN, número 68, y sus opciones Status:
+  `Todo`, `In Progress`, `In Review` y `Done`. Los IDs no se copian de otro proyecto ni se
+  configuran desde esta auditoría. La issue #2 ya está **cerrada/Done**; el dato abierto de
+  la sección histórica no es el estado actual.
+- #10 se observó abierta y su tarjeta en `Todo` durante la preparación T10. No se mueve por
+  crear la rama, hacer push o ejecutar pruebas; no se ha acordado/ejecutado una excepción manual
+  ni se ha probado una transición automática de esa tarjeta.
+- Main incorpora #23 en `a743a54`; CI [47814662255](https://github.com/IA-P1-BCN/caro-dav-jc-prj-data-automation/actions/runs/47814662255)
+  completa y correcta para ese SHA. El repositorio ya tiene `.github/workflows/ci.yml` en main:
+  el 404 histórico de diciembre 3 ya no describe la CI actual. CI de pruebas no es automatización
+  de tarjetas; sus permisos `contents: read` no habilitan cambios en Projects.
+- Sigue sin haber una configuración `.github/personal-github.json` versionada en main, y el
+  readiness del kit continúa incompleto. La lista visible de nombres de secretos de repositorio
+  está vacía; no se leen valores, y eso no demuestra ausencia de credenciales de organización
+  o automatizaciones nativas no inspeccionadas.
+- No se ha verificado el ciclo completo inicio → revisión → cambios → cierre/Done. Ver una
+  tarjeta Done o una PR aprobada no permite atribuir la transición a una regla concreta.
+  La propuesta de activación que sigue permanece pendiente de autorización, no aplicada.
+
+## Observación histórica · 2026-12-03
 
 - Project de organización #68: Status tiene `Todo`, `In Progress`, `Done` e **`In Review`**.
   La issue #2 está abierta y su tarjeta está en `In Review`. No se cambió desde esta sesión;

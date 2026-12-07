@@ -3,7 +3,6 @@
 version: '3'
 
 vars:
-  COMPOSE: docker compose
   SHELLCHECK_IMAGE: koalaman/shellcheck:v0.11.0
   BATS_IMAGE: bats/bats:1.14.0
   MODE: copy
@@ -17,9 +16,14 @@ tasks:
     silent: true
 
   demo:
-    desc: "Full run: .env (kept if present) → dataset → MySQL → import (skipped if done) → checks → ETL publication → dashboard. Safe to repeat."
+    # Task-scoped expansion sees CLI variables; global vars are expanded too early.
+    # Export in the command too: an inherited env must not override an explicit Task argument.
+    vars:
+      COMPOSE: &compose-command 'OLIST_ENV_FILE={{shellQuote (.OLIST_ENV_FILE | default ".env")}} docker compose --env-file {{shellQuote (.OLIST_ENV_FILE | default ".env")}}'
+    desc: "Local full run: configuration → verified data → import → checks → CSV publication → dashboard; keeps prior data"
     cmds:
       - task: env:copy
+      - task: env:check
       - task: data:fetch
       - task: db:up
       - '{{.COMPOSE}} --profile tools run --rm -e SKIP_IF_IMPORTED=1 importer'
@@ -39,28 +43,30 @@ tasks:
         msg: "MODE must be copy or override"
 
   env:copy:
-    desc: Copy .env.example to .env only if .env does not exist (never overwrites)
+    desc: Copy .env.example to the selected private file only if absent (never overwrites)
     vars:
       ENV_EXISTS:
-        sh: '[ -f .env ] && echo yes || true'
+        sh: '[ -f {{shellQuote (.OLIST_ENV_FILE | default ".env")}} ] && echo yes || true'
     cmds:
-      - '{{if .ENV_EXISTS}}echo ".env already exists, kept as is (task env:override replaces it)"{{else}}cp .env.example .env{{end}}'
-      - '{{if not .ENV_EXISTS}}echo "created .env from .env.example; edit the passwords"{{end}}'
+      - '{{if .ENV_EXISTS}}echo "private environment file exists; kept unchanged"{{else}}cp .env.example {{shellQuote (.OLIST_ENV_FILE | default ".env")}}{{end}}'
+      - '{{if not .ENV_EXISTS}}echo "environment file created; replace ALL example passwords before starting services"{{end}}'
 
   env:override:
-    desc: Back up the current .env to .env.bak.<timestamp> and replace it with .env.example
-    prompt: "This replaces your .env with .env.example (a backup is kept). Continue?"
+    desc: Back up the selected private file and replace it with .env.example
+    prompt: 'Replace {{.OLIST_ENV_FILE | default ".env"}} with .env.example, keeping a timestamped backup?'
     vars:
       STAMP: '{{now | date "20060102-150405"}}'
       ENV_EXISTS:
-        sh: '[ -f .env ] && echo yes || true'
+        sh: '[ -f {{shellQuote (.OLIST_ENV_FILE | default ".env")}} ] && echo yes || true'
     cmds:
-      - '{{if .ENV_EXISTS}}cp .env .env.bak.{{.STAMP}}{{end}}'
-      - cp .env.example .env
-      - 'echo "replaced .env{{if .ENV_EXISTS}} (backup: .env.bak.{{.STAMP}}){{end}}; edit the passwords"'
+      - '{{if .ENV_EXISTS}}cp {{shellQuote (.OLIST_ENV_FILE | default ".env")}} {{shellQuote (printf "%s.bak.%s" (.OLIST_ENV_FILE | default ".env") .STAMP)}}{{end}}'
+      - cp .env.example {{shellQuote (.OLIST_ENV_FILE | default ".env")}}
+      - 'echo {{shellQuote (printf "replaced %s; backup, if present: %s.bak.%s; edit the passwords" (.OLIST_ENV_FILE | default ".env") (.OLIST_ENV_FILE | default ".env") .STAMP)}}'
 
   # --- dataset -----------------------------------------------------------
   data:fetch:
+    vars:
+      COMPOSE: *compose-command
     desc: Download the dataset from the GitHub release into data/raw and verify its hashes
     cmds:
       - '{{.COMPOSE}} --profile tools run --rm --build fetch'
@@ -82,26 +88,36 @@ tasks:
 
   # --- database ----------------------------------------------------------
   config:
+    vars:
+      COMPOSE: *compose-command
     desc: Validate compose.yaml without printing it (it may contain secrets)
     cmds:
       - '{{.COMPOSE}} config --quiet'
 
   db:up:
+    vars:
+      COMPOSE: *compose-command
     desc: Start MySQL and wait until it is healthy (does not import anything)
     cmds:
       - '{{.COMPOSE}} up -d --wait mysql'
 
   db:status:
+    vars:
+      COMPOSE: *compose-command
     desc: Show service status and health
     cmds:
       - '{{.COMPOSE}} ps'
 
   db:import:
+    vars:
+      COMPOSE: *compose-command
     desc: Import the 9 CSVs into MySQL (refuses if the tables already exist)
     cmds:
       - '{{.COMPOSE}} --profile tools run --rm importer'
 
   db:counts:
+    vars:
+      COMPOSE: *compose-command
     desc: "Read-only: rows per table and orders per status"
     cmds:
       - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/db-counts.sh'
@@ -114,12 +130,15 @@ tasks:
         - name: Q
           enum: [pedidos, articulos, pagos]
     vars:
+      COMPOSE: *compose-command
       N: '{{.N | default "5"}}'
     cmds:
       # shellQuote: Q and N reach the host shell, so they are passed as literal words.
       - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/queries.sh show {{shellQuote .Q}} {{shellQuote .N}}'
 
   queries:check:
+    vars:
+      COMPOSE: *compose-command
     desc: "Read-only: blocking checks and reconciliation of the 3 queries against MySQL (fails if any is not 0)"
     cmds:
       - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/queries.sh check'
@@ -132,29 +151,79 @@ tasks:
       - docker build -t olist-etl:publish --build-arg EXTRACTION_IMAGE=olist-etl:t05-local -f etl/publication/Dockerfile .
 
   etl:publish:
-    desc: "Publish one validated generation of the three CSVs into ./output (blocks if checks fail)"
+    vars:
+      COMPOSE: *compose-command
+    desc: "Start MySQL without import, prepare reader/image/output, then publish one validated CSV generation"
     cmds:
+      - task: env:check
+      - task: db:up
+      - task: db:reader
       - task: etl:build
-      - mkdir -p output
-      - '{{.COMPOSE}} --profile etl run --rm publisher'
+      - task: output:prepare
+      - '{{.COMPOSE}} --profile etl run --rm --no-deps publisher'
 
   dashboard:up:
+    vars:
+      COMPOSE: *compose-command
     desc: "Build and start the dashboard (reads ./output read-only) on 127.0.0.1, port DASHBOARD_HOST_PORT (8501)"
     cmds:
       - '{{.COMPOSE}} --profile dashboard up -d --build --wait dashboard'
       - '{{.COMPOSE}} --profile dashboard port dashboard 8501'
 
   dashboard:stop:
+    vars:
+      COMPOSE: *compose-command
     desc: "Stop the dashboard container (keeps ./output and the MySQL volume)"
     cmds:
       - '{{.COMPOSE}} --profile dashboard stop dashboard'
 
   db:stop:
+    vars:
+      COMPOSE: *compose-command
     desc: Stop the containers (data is kept in the volume)
     cmds:
       - '{{.COMPOSE}} stop'
 
+  db:reader:
+    vars:
+      COMPOSE: *compose-command
+    desc: "Create a dedicated SELECT-only ETL account; verify existing grants without changing them or resetting passwords"
+    cmds:
+      - '{{.COMPOSE}} exec -T mysql bash /opt/olist/configure-etl-reader.sh'
+
+  env:check:
+    vars:
+      COMPOSE: *compose-command
+    desc: "Check private configuration in a disposable client container, without connecting to MySQL"
+    preconditions:
+      # Task's built-in shell: no host Python/bash/grep or Docker image needed for this guard.
+      - sh: |
+          [ -f {{shellQuote (.OLIST_ENV_FILE | default ".env")}} ] || exit 1
+          while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in
+              MYSQL_ROOT_PASSWORD=*change-me-root*|MYSQL_PASSWORD=*change-me*|MYSQL_ETL_PASSWORD=*change-me-reader*) exit 1 ;;
+            esac
+          done < {{shellQuote (.OLIST_ENV_FILE | default ".env")}}
+        msg: "Create the selected environment file and edit the three example passwords before continuing; no Docker download was started."
+    cmds:
+      - '{{.COMPOSE}} --profile tools run --rm --no-deps --entrypoint bash importer /scripts/configure-etl-reader.sh --check-only'
+
+  output:prepare:
+    vars:
+      COMPOSE: *compose-command
+    desc: "Probe output access as UID 10001; initialize ONLY an inaccessible empty root, never existing data"
+    cmds:
+      - mkdir -p "${OLIST_OUTPUT_DIR:-./output}"
+      - '{{.COMPOSE}} --profile etl run --rm --no-deps --user 0:0 --entrypoint python publisher -B -m etl.publication.prepare_output /app/output'
+
+  etl:run:
+    desc: "Compatibility alias for etl:publish; one authoritative publication sequence"
+    cmds:
+      - task: etl:publish
+
   db:destroy:
+    vars:
+      COMPOSE: *compose-command
     desc: "DESTRUCTIVE: remove containers AND the MySQL volume (all imported data)"
     prompt: "This DELETES the MySQL volume and every imported table. Continue?"
     cmds:
@@ -200,7 +269,7 @@ tasks:
   lint:
     desc: Run shellcheck on all shell scripts (Docker image, nothing to install)
     cmds:
-      - docker run --rm -v "{{.ROOT_DIR}}:/mnt" -w /mnt {{.SHELLCHECK_IMAGE}} -x scripts/lib.sh scripts/fetch-dataset.sh scripts/publish-dataset.sh scripts/import-olist.sh scripts/db-counts.sh scripts/queries.sh db/init/01-staging.sh
+      - docker run --rm -v "{{.ROOT_DIR}}:/mnt" -w /mnt {{.SHELLCHECK_IMAGE}} -x scripts/lib.sh scripts/fetch-dataset.sh scripts/publish-dataset.sh scripts/import-olist.sh scripts/db-counts.sh scripts/queries.sh scripts/configure-etl-reader.sh db/init/01-staging.sh
 
   test:
     desc: Run the bats tests (Docker image, no database or network needed)

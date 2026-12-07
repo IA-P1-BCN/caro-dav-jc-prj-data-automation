@@ -1,0 +1,16 @@
+# Root context serves T06 and fetch (which copies nothing); never send local data or credentials.
+**
+!etl/
+!etl/src/
+!etl/src/**
+!etl/publication/
+!etl/publication/**
+!docs/
+!docs/verification/
+!docs/verification/t01_values.py
+!openspec/
+!openspec/changes/
+!openspec/changes/define-initial-data-contract/
+!openspec/changes/define-initial-data-contract/specs/
+!openspec/changes/define-initial-data-contract/specs/olist-data/
+!openspec/changes/define-initial-data-contract/specs/olist-data/spec.md

@@ -10,6 +10,29 @@
 | Descarga desde Kaggle | 2026-12-02 |
 | Hashes esperados | [`data/SHA256SUMS`](../data/SHA256SUMS) (zip + 9 CSV); versión en [`data/DATASET`](../data/DATASET) |
 
+## Contraste de autoría y licencia en origen · 2026-12-07
+
+La [página oficial del dataset en Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+se consultó en lectura durante T10. Su bloque estructurado `application/ld+json`, de tipo
+`Dataset`, identifica `creator.name` como **Olist** y `license.name` como **CC BY-NC-SA 4.0**,
+con enlace a `https://creativecommons.org/licenses/by-nc-sa/4.0/`. Es una comprobación de la
+declaración publicada por la fuente, no solo una repetición del texto de nuestro README.
+
+El [resumen oficial de Creative Commons](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+requiere atribución y enlace, indicar modificaciones, uso no comercial y compartir las
+adaptaciones bajo la misma licencia, sin restricciones adicionales incompatibles. El propio
+resumen remite al [texto legal](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en)
+y no garantiza otros derechos, por ejemplo privacidad. No es asesoramiento jurídico ni una
+licencia automáticamente aplicable al código de todos los colaboradores.
+
+Esta licencia se refiere al dataset y sus adaptaciones. La integridad de la copia **data-v1**
+se comprueba por los hashes versionados, no por el número de versión que muestre hoy la web.
+Los originales se conservan; los tres CSV de salida son una extracción/transformación según T01,
+no originales de Kaggle. No se publica una nueva copia o release como parte de esta revisión.
+
+Procedencia original documentada por Juan Carlos (@jcxk), preservada. Contraste de licencia y
+esta actualización: David Lafuente (@davidlafuentem), con asistencia de OpenCode. Datos: Olist.
+
 Los CSV no se guardan en Git (`data/raw/` está en `.gitignore`). `task data:fetch` descarga la release
 y la verifica contra los hashes **versionados**, así que detecta un asset sustituido.
 
