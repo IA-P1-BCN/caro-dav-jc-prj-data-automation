@@ -4,11 +4,13 @@ Se ejecuta con:
 
     streamlit run dashboard/app.py
 
-Lee los tres CSV que publica el ETL. Si no hay ninguna salida, usa las
-fixtures de `dashboard/fixtures/` y lo dice en pantalla.
+Lee la generación de CSV que el ETL (issue #6) tenga activada en
+`output/actual.json`. Si todavía no hay ninguna, usa las fixtures de
+`dashboard/fixtures/` y lo dice en pantalla.
 
-Los cálculos están en `metrics.py` y los gráficos en `charts.py`. Este archivo
-solo coloca las cosas en la página.
+Los cálculos están en `metrics.py`, los gráficos en `charts.py` y la lectura
+de la generación en `tablas.py`. Este archivo solo coloca las cosas en la
+página.
 """
 
 from __future__ import annotations
@@ -21,8 +23,8 @@ import streamlit as st
 import charts
 import config
 import metrics
+import tablas
 from data_loader import SalidaNoDisponible, cargar_salida
-from tablas import directorio_datos, identidad_salida
 
 st.set_page_config(page_title="Olist · pedidos entregados",
                    page_icon="📦", layout="wide")
@@ -91,27 +93,179 @@ def formato_fecha_datos(texto: str | None) -> str:
     marca = pd.to_datetime(texto, errors="coerce")
     if pd.isna(marca):
         return str(texto)
+    if marca.tzinfo is not None:
+        # T06 escribe la fecha en UTC (`datetime.now(timezone.utc)`). Decirlo
+        # importa: con una publicación de madrugada, la hora local de quien
+        # mira puede caer en otro día, y la frescura del dato se lee mal.
+        return "{} UTC".format(marca.tz_convert("UTC")
+                               .strftime(config.FORMATO_FECHA_HORA_PY))
+    # Sin zona: no viene del manifiesto, sino de la fecha del archivo, que es
+    # hora local de la máquina. No se etiqueta como UTC lo que no lo es.
     return marca.strftime(config.FORMATO_FECHA_HORA_PY)
+
+
+def _texto_llano(valor) -> str:
+    """Un valor del manifiesto en una línea legible.
+
+    T06 guarda la instantánea del origen como varios campos (protocolo,
+    versión de MySQL, motor). Se escriben uno tras otro en vez de volcar el
+    diccionario tal cual, que se lee peor y no añade nada.
+    """
+    if isinstance(valor, dict):
+        return " · ".join("{}: {}".format(clave, dato)
+                          for clave, dato in sorted(valor.items()))
+    return str(valor)
+
+
+def nombre_generacion(identidad: str | None) -> str:
+    """El identificador de la generación, sacado de la identidad de la carga.
+
+    La identidad es lo que distingue una generación de otra para la caché:
+    `generacion:<id>` cuando viene del ETL, y `demo:` o `sueltos:` con un
+    hash cuando no. Solo la primera tiene nombre que enseñar.
+    """
+    identidad = identidad or ""
+    return identidad.split(":", 1)[1] \
+        if identidad.startswith("generacion:") else ""
+
+
+def trazabilidad(manifiesto: dict) -> list[tuple[str, str]]:
+    """Lo que identifica esta generación, en pares etiqueta/valor.
+
+    El contrato pide poder identificar «versión de contrato, código, hashes de
+    datos, ejecución, recuentos y advertencias sin secretos». Son los campos
+    del manifiesto de T06, sin inventar ninguno: si uno falta, no se muestra.
+    """
+    contrato = manifiesto.get("contrato") or {}
+    codigo = manifiesto.get("codigo") or {}
+    origen = manifiesto.get("origen") or {}
+    filas = {nombre: datos.get("filas")
+             for nombre, datos in (manifiesto.get("archivos") or {}).items()
+             if isinstance(datos, dict)}
+    hashes = {nombre: str(datos.get("sha256"))[:12]
+              for nombre, datos in (manifiesto.get("archivos") or {}).items()
+              if isinstance(datos, dict)}
+
+    pares = [("Ejecución", "`{}`".format(manifiesto.get("id_ejecucion", "?"))),
+             ("Publicada", formato_fecha_datos(manifiesto.get("fecha")))]
+    if contrato:
+        pares.append(("Contrato de datos (T01)", "versión {} · `{}…`".format(
+            contrato.get("version", "?"), str(contrato.get("sha256"))[:12])))
+    if codigo:
+        # La revisión puede faltar legítimamente: el ETL en un contenedor sin
+        # `.git` publica `revision: null` y sí deja los hashes de su código.
+        # Antes desaparecía toda la fila, y con ella la única pista de qué
+        # código generó los datos.
+        revision = codigo.get("revision")
+        detalle = ["`{}…`".format(str(revision)[:12]) if revision
+                   else "sin revisión de Git en esa ejecución"]
+        cambios = codigo.get("cambios_locales")
+        if cambios:
+            detalle.append("con cambios locales sin publicar")
+        elif cambios is None:
+            detalle.append("cambios locales desconocidos")
+        archivos = codigo.get("archivos_sha256")
+        if isinstance(archivos, dict) and archivos:
+            detalle.append("{} archivo(s) con hash".format(len(archivos)))
+        pares.append(("Código del ETL", " · ".join(detalle)))
+    if filas:
+        pares.append(("Filas por archivo", " · ".join(
+            "{}: {}".format(nombre, formato_entero(cuantas))
+            for nombre, cuantas in sorted(filas.items())
+            if isinstance(cuantas, int))))
+    if hashes:
+        pares.append(("Hashes de los datos", " · ".join(
+            "{}: `{}…`".format(nombre, resumen)
+            for nombre, resumen in sorted(hashes.items()))))
+    if origen.get("tipo"):
+        pares.append(("Origen de los datos", "`{}`".format(origen["tipo"])))
+    if origen.get("recuentos"):
+        pares.append(("Recuentos del origen", " · ".join(
+            "{}: {}".format(nombre, formato_entero(cuantos))
+            for nombre, cuantos in sorted(origen["recuentos"].items())
+            if isinstance(cuantos, int))))
+    if origen.get("snapshot"):
+        pares.append(("Lectura del origen", _texto_llano(origen["snapshot"])))
+    if origen.get("referencias_rotas") is not None:
+        pares.append(("Referencias rotas en el origen",
+                      formato_entero(int(origen["referencias_rotas"]))))
+    return pares
 
 
 # ---------------------------------------------------------------------------
 # Carga
 # ---------------------------------------------------------------------------
 
-carpeta, es_demo = directorio_datos()
-identidad = identidad_salida(carpeta)
+RECUERDO = "ultima_generacion_valida"
+# La generación que esta sesión fijó al empezar. Streamlit vuelve a ejecutar
+# la página entera en cada cambio de filtro, así que sin esto una publicación
+# nueva del ETL cambiaría los datos a mitad de una consulta: se movería una
+# fecha y cambiarían además las cifras de base, sin que nadie lo pidiera.
+FIJADA = "generacion_fijada"
+
+
+def cargar_con_respaldo():
+    """Lee la generación de esta sesión; si no se puede, conserva la anterior.
+
+    Devuelve `(salida, aviso, problema)`. El `aviso` es lo que hay que decir
+    sobre este origen: vacío con una generación publicada, y un texto cuando
+    son CSV sueltos o datos de demostración. `problema` es el error de la
+    generación nueva cuando se está mostrando la anterior, y `None` cuando lo
+    que se ve es la activa.
+
+    Lo pide el acuerdo con T06: «Puede conservar una generación anterior ya
+    cargada y válida, identificándola como anterior». Vaciar la pantalla
+    porque una publicación nueva salió mal sería peor que seguir mostrando
+    cifras ciertas, mientras se diga de cuándo son.
+    """
+    fijada = st.session_state.get(FIJADA)
+    try:
+        origen = tablas.seleccionar_origen(fijada=fijada)
+        salida = cargar_salida(str(origen.directorio), origen.identidad,
+                               origen.modo)
+    except SalidaNoDisponible as error:
+        # La generación que esta sesión tenía fijada ya no sirve: puede que el
+        # ETL la haya retirado, o que sus archivos ya no cuadren con el
+        # manifiesto. Se suelta la fijación y se prueba con la activa antes de
+        # dar por perdida la pantalla.
+        if fijada:
+            st.session_state.pop(FIJADA, None)
+            try:
+                return cargar_con_respaldo()
+            except SalidaNoDisponible:
+                pass
+        recordada = st.session_state.get(RECUERDO)
+        if recordada:
+            try:
+                return cargar_salida(*recordada), "", error, ""
+            except SalidaNoDisponible:
+                pass          # la anterior tampoco se puede leer ya
+        raise
+    if origen.es_publicada:
+        # Solo se recuerda y se fija una generación publicada. Lo señaló jcxk
+        # al revisar T08: recordando también las fixtures, una generación que
+        # fallara después volvía a ellas con el cartel de «generación
+        # anterior» y sin el aviso de datos ficticios.
+        st.session_state[FIJADA] = origen.generacion
+        st.session_state[RECUERDO] = (str(origen.directorio),
+                                      origen.identidad, origen.modo)
+    return salida, origen.aviso, None, origen.nueva_disponible
+
 
 try:
-    salida = cargar_salida(str(carpeta), identidad, es_demo)
+    salida, aviso, problema, nueva_generacion = cargar_con_respaldo()
 except SalidaNoDisponible as error:
     st.title("Olist · pedidos entregados")
     st.error("**No hay datos que mostrar.**\n\n{}".format(error))
     st.info(
-        "El dashboard no se conecta a MySQL: lee los CSV que publica el ETL.\n\n"
+        "El dashboard no se conecta a MySQL: lee la generación de CSV que "
+        "publica el ETL (issue #6).\n\n"
+        "- Para datos reales, ejecuta el ETL y comprueba que dejó "
+        "`{selector}` en su carpeta de publicación.\n"
         "- Para ver la interfaz con datos de prueba, borra la variable "
-        "`{}` y ejecuta de nuevo.\n"
-        "- Para datos reales, ejecuta primero el ETL y apunta esa variable a "
-        "su carpeta de salida.".format(config.VARIABLE_ENTORNO_DATOS)
+        "`{variable}` y ejecuta de nuevo.".format(
+            selector=config.ARCHIVO_SELECTOR,
+            variable=config.VARIABLE_ENTORNO_DATOS)
     )
     st.stop()
 
@@ -122,31 +276,74 @@ paleta = charts.paleta_de(modo_color())
 # Cabecera: alcance, unidades y frescura, antes de cualquier cifra
 # ---------------------------------------------------------------------------
 
+generacion = nombre_generacion(salida.identidad)
+
 st.title("Olist · pedidos entregados")
 st.caption(
     "Población: pedidos con estado **{poblacion}** · importes en **{moneda}**, "
     "reales brasileños · fecha de referencia: **fecha de compra** · "
-    "datos generados: **{fecha}**"
+    "datos generados: **{fecha}**{generacion}"
     .format(poblacion=config.POBLACION, moneda=config.MONEDA,
-            fecha=formato_fecha_datos(salida.fecha_datos))
+            fecha=formato_fecha_datos(salida.fecha_datos),
+            generacion=(" · generación: **{}**".format(generacion)
+                        if generacion else ""))
 )
 
-if salida.es_demo:
+if problema is not None:
+    # El acuerdo con T06: una generación nueva que falla no borra la anterior,
+    # pero hay que decir que lo que se ve no es la activa.
     st.warning(
-        "**Datos de demostración.** Son fixtures ficticias de "
-        "`dashboard/fixtures/`, no Olist. Sirven para revisar la interfaz "
-        "mientras el ETL no publica su primera salida.",
+        "**Se está mostrando una generación anterior.** La que el ETL tiene "
+        "activada ahora no se puede usar:\n\n{}\n\nLas cifras de debajo son "
+        "las de la generación `{}`, del {}.".format(
+            problema, generacion or "anterior",
+            formato_fecha_datos(salida.fecha_datos)),
         icon="⚠️",
     )
+
+if aviso:
+    # Lo escribe `tablas.seleccionar_origen`, que es donde se sabe por qué se
+    # está leyendo esta carpeta y no otra.
+    st.warning(aviso, icon="⚠️")
+
+if nueva_generacion:
+    # No se cambia de generación por nuestra cuenta: las cifras de la pantalla
+    # dejarían de ser las que se estaban mirando. Se dice y se ofrece.
+    st.info(
+        "**El ETL ha activado otra generación:** `{nueva}`. Esta sesión sigue "
+        "con `{actual}` para que las cifras no cambien a mitad de una "
+        "consulta. La nueva no se ha leído todavía, así que de momento no se "
+        "sabe si se puede usar.".format(nueva=nueva_generacion,
+                                        actual=generacion or "la anterior"),
+        icon="ℹ️",
+    )
+    if st.button("Pasar a la generación `{}`".format(nueva_generacion)):
+        st.session_state.pop(FIJADA, None)
+        st.rerun()
 
 if salida.advertencias:
     with st.expander("Advertencias de calidad de la salida ({})"
                      .format(len(salida.advertencias))):
-        for nombre, cuantos in salida.advertencias.items():
-            st.write("- `{}`: {}".format(nombre, cuantos))
+        for nombre, cuantos in sorted(salida.advertencias.items()):
+            st.write("- {}: **{}**".format(
+                config.ETIQUETAS_ADVERTENCIAS.get(nombre, "`" + nombre + "`"),
+                formato_entero(cuantos) if isinstance(cuantos, int)
+                else cuantos))
         st.caption(
             "El dashboard avisa pero no corrige. Bloquear una salida "
-            "inconsistente es tarea del ETL (issue #6)."
+            "inconsistente es tarea del ETL (issue #6). Ninguna de estas "
+            "advertencias descarta pedidos, artículos ni pagos válidos."
+        )
+
+if salida.manifiesto:
+    with st.expander("Trazabilidad de la generación"):
+        for etiqueta, valor in trazabilidad(salida.manifiesto):
+            st.write("- {}: {}".format(etiqueta, valor))
+        st.caption(
+            "Sale del manifiesto que escribe el ETL al publicar. El "
+            "dashboard comprueba los hashes antes de calcular, y compara sus "
+            "sumas con los importes que el ETL concilió contra MySQL: si no "
+            "cuadraran, no mostraría cifras."
         )
 
 
@@ -191,13 +388,26 @@ st.sidebar.divider()
 st.sidebar.caption(
     "Generación leída:\n\n`{}`".format(salida.identidad or "ninguna"))
 st.sidebar.caption("Carpeta: `{}`".format(Path(salida.directorio).as_posix()))
+if salida.es_publicada:
+    st.sidebar.caption(
+        "Esta generación queda fijada mientras dure la sesión, para que "
+        "mover un filtro no cambie además los datos de base. Si el ETL activa "
+        "otra, se avisa arriba con un botón para pasar a ella."
+    )
 
 
 # ---------------------------------------------------------------------------
 # Selección: se filtran los pedidos y se restringe el resto por ellos
 # ---------------------------------------------------------------------------
 
-pedidos_sel = metrics.filtrar_pedidos(salida.pedidos, desde, hasta, estados)
+try:
+    pedidos_sel = metrics.filtrar_pedidos(salida.pedidos, desde, hasta, estados)
+except metrics.PeriodoInvalido as error:
+    # El contrato: «Inicio posterior a fin SHALL mostrar error comprensible,
+    # sin ejecutar un cálculo ambiguo».
+    st.error("**El periodo no es válido.**\n\n{}".format(error))
+    st.stop()
+
 articulos_sel = metrics.restringir_por_pedidos(salida.articulos, pedidos_sel)
 pagos_sel = metrics.restringir_por_pedidos(salida.pagos, pedidos_sel)
 
@@ -285,22 +495,45 @@ with izquierda:
 
 with derecha:
     st.subheader("Geografía")
-    st.caption("Importe registrado en pagos por estado del cliente, en {}"
-               .format(config.MONEDA))
+    por_estado = metrics.pagos_por_estado(pedidos_sel, pagos_sel)
+    st.caption(
+        "Importe registrado en pagos por estado del cliente, en {}.".format(
+            config.MONEDA)
+        + (" Un estado marcado con `*` tiene pedidos sin registro de pago: su "
+           "barra es lo que se conoce, no todo lo que se pagó allí."
+           if not por_estado.empty and por_estado["parcial"].any() else ""))
     st.plotly_chart(
-        charts.grafico_pagos_estado(
-            metrics.pagos_por_estado(pedidos_sel, pagos_sel), paleta),
+        charts.grafico_pagos_estado(por_estado, paleta),
         use_container_width=True, key="g_geografia")
+    sin_importe = metrics.estados_sin_importe(pedidos_sel, pagos_sel)
+    if sin_importe:
+        # Una barra a cero afirmaría que no se pagó nada. No se sabe.
+        st.caption(
+            "ⓘ Sin ningún registro de pago, así que su importe es "
+            "«{}» y no aparece en el gráfico: {}."
+            .format(config.ETIQUETA_NO_DISPONIBLE,
+                    ", ".join(config.nombre_estado(codigo)
+                              for codigo in sin_importe)))
 
 izquierda, derecha = st.columns(2)
 
 with izquierda:
     st.subheader("Tiempo")
-    st.caption("Pedidos por mes de compra. Los meses sin pedidos aparecen "
-               "como cero, no se omiten")
+    por_mes = metrics.pedidos_por_mes(pedidos_sel, desde, hasta,
+                                      dia_min, dia_max)
+    parciales = por_mes["parcial"].sum() if not por_mes.empty else 0
+    st.caption(
+        "Pedidos por mes de compra. Los meses sin pedidos aparecen como cero, "
+        "no se omiten." + (
+            " El punto hueco marca {}: la selección o los propios datos no "
+            "cubren el mes entero, así que su bajada no es una caída de "
+            "pedidos.".format(
+                "**1** mes a medias" if parciales == 1
+                else "**{}** meses a medias".format(
+                    formato_entero(int(parciales))))
+            if parciales else ""))
     st.plotly_chart(
-        charts.grafico_pedidos_mes(metrics.pedidos_por_mes(pedidos_sel),
-                                   paleta),
+        charts.grafico_pedidos_mes(por_mes, paleta),
         use_container_width=True, key="g_tiempo")
 
 with derecha:
@@ -342,10 +575,18 @@ with st.expander("Tabla completa · {} fila(s)".format(len(ranking))):
                      .rename(columns={"etiqueta": "Categoría",
                                       "grupo": "Categoría original",
                                       "importe": columna_importe}))
-        st.dataframe(tabla, use_container_width=True, hide_index=True)
+        # El importe se escribe con dos decimales, en la pantalla y en el CSV.
+        # Lo senalo jcxk al revisar T08: la suma era exacta, pero se mostraba
+        # el float tal cual, y un 150.0 donde el contrato pide 150.00 es un
+        # importe mal escrito. Se guarda como texto para que el CSV
+        # descargado lleve la misma cifra que se ve.
+        descarga = tabla.copy()
+        descarga[columna_importe] = [
+            "{:.2f}".format(valor) for valor in descarga[columna_importe]]
+        st.dataframe(descarga, use_container_width=True, hide_index=True)
         st.download_button(
             "Descargar en CSV",
-            data=tabla.to_csv(index=False).encode("utf-8"),
+            data=descarga.to_csv(index=False).encode("utf-8"),
             file_name="ranking_{}.csv".format(dimension),
             mime="text/csv",
         )

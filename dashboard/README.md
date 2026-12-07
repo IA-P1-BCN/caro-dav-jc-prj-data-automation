@@ -1,7 +1,8 @@
 # Dashboard
 
-Interfaz en Streamlit de la issue [#7](../../issues/7) (T07). Lee los tres CSV
-que publica el ETL y muestra cinco indicadores, cuatro gráficos y dos filtros.
+Interfaz en Streamlit de las issues [#7](../../issues/7) (T07) y
+[#8](../../issues/8) (T08). Lee la generación de CSV que publica el ETL y
+muestra cinco indicadores, cuatro gráficos y dos filtros.
 
 La instalación del proyecto completo está en el README de la raíz. Esta guía
 cubre solo el dashboard.
@@ -13,18 +14,64 @@ El dashboard **no se conecta a MySQL**. Lee `pedidos.csv`, `articulos.csv` y
 la imagen, así que no es una promesa que haya que revisar: no puede
 conectarse.
 
-Busca los datos en este orden:
+Una **generación** es el conjunto de tres CSV preparado y validado en una
+misma ejecución del ETL. El acuerdo físico con T06 está en
+[`docs/development.md`](../docs/development.md#publicacion-csv) y la carpeta de
+publicación tiene esta forma:
 
-1. La carpeta que indique la variable `DASHBOARD_DATA_DIR`.
-2. `output/`, si están los tres archivos.
-3. `output/`, si está **alguno** de los tres: una generación a medio escribir
-   no se trata como «no hay datos», y da un error que nombra lo que falta.
-4. `dashboard/fixtures/`, y entonces avisa en pantalla de que son datos de
-   demostración.
+```text
+output/
+├── actual.json              {"generacion": "<id>"}
+└── generaciones/
+    └── <id>/
+        ├── pedidos.csv
+        ├── articulos.csv
+        ├── pagos.csv
+        └── _manifiesto.json
+```
 
-Nunca se lee una salida parcial, porque mezclaría dos ejecuciones. Y si
-`DASHBOARD_DATA_DIR` apunta a una carpeta incompleta, da error en vez de caer
-en las fixtures sin decirlo.
+La carpeta raíz es la que indique `DASHBOARD_DATA_DIR`, y si no está,
+`output/`. A partir de ahí:
+
+1. **Con selector**, se lee la generación que nombre `actual.json`, y esa
+   generación queda **fijada para la sesión**. Streamlit vuelve a ejecutar la
+   página entera en cada cambio de filtro, así que sin fijarla, mover una
+   fecha podría cambiar además los datos de base. Si el ETL activa otra, la
+   pantalla lo dice y ofrece un botón para pasar a ella: nadie cambia de datos
+   sin pedirlo. Si la fijada desaparece, se pasa a la activa.
+2. **Sin selector pero con tres CSV sueltos** en la raíz, se leen avisando de
+   que no son una generación publicada: sin manifiesto no hay con qué
+   comprobar los archivos. Sirve para revisar la interfaz, no para dar una
+   cifra por buena.
+3. **Sin nada**, se usan `dashboard/fixtures/` y el aviso empieza diciendo
+   «No hay datos válidos disponibles», con el literal acordado, para que
+   nadie tome esas cifras por Olist. Si la carpeta la fijó alguien con la
+   variable de entorno, no se pasa a la demostración: se da el error, porque
+   quien la configuró espera datos reales.
+
+Antes de calcular nada se comprueba que lo leído es lo que el ETL validó:
+
+| Comprobación | Qué evita |
+| :--- | :--- |
+| El selector es un archivo normal, con una sola clave, y su identificador cumple el patrón acordado | Que un selector con `../..` lea archivos de fuera, o que un enlace roto pase por «todavía no hay datos» |
+| El manifiesto es de esa generación y de la versión que este lector entiende | Interpretar campos que pueden significar otra cosa |
+| El manifiesto trae **todas** sus evidencias y bien tipadas: hash, bytes y filas de cada archivo, los tres totales y las advertencias | Que una evidencia ausente se salte su comprobación en silencio, que es lo contrario de validar |
+| El SHA-256 y el tamaño de cada CSV coinciden con el manifiesto | Mostrar una generación a medio escribir, una mezcla de dos o un archivo tocado a mano |
+| Las filas leídas y los importes sumados coinciden con los del manifiesto | Que una lectura que se deja filas por el camino pase callada |
+| Las reglas del contrato de datos: claves, tipos, población, referencias | Cifras falsas con una salida válida solo de aspecto |
+
+Nunca se lee una salida parcial, y con selector no se buscan CSV sueltos como
+sustituto: si la generación activa no se puede usar, se dice cuál es el
+problema. Si ya había una generación **publicada** leída y válida, se sigue
+mostrando identificada como **anterior**, en vez de dejar la página en blanco.
+Lo que nunca se conserva así son las fixtures: no son una generación, y
+presentarlas como la anterior borraría el aviso de que son ficticias.
+
+Los importes del manifiesto los concilió el ETL contra consultas
+independientes del origen dentro de la misma instantánea, así que cuadrar con
+ellos es cuadrar con MySQL para la selección completa. La trazabilidad de la
+generación —ejecución, fecha, versión del contrato, revisión del código,
+hashes, recuentos del origen— se despliega en la cabecera.
 
 ## Cómo ejecutarlo
 
@@ -35,7 +82,9 @@ docker compose --profile dashboard up dashboard
 ```
 
 > El servicio `dashboard` de `compose.yaml` es de la issue
-> [#3](../../issues/3). Mientras no exista, se ejecuta a mano.
+> [#3](../../issues/3) y ya está en `main`. Monta `./output` en
+> `/app/output` **en solo lectura**: el dashboard consume la publicación del
+> ETL, no la produce.
 
 Sin Docker:
 
@@ -44,7 +93,9 @@ pip install -r dashboard/requirements.txt
 streamlit run dashboard/app.py
 ```
 
-Se abre en <http://localhost:8501>. Con datos reales:
+Se abre en <http://localhost:8501>. Con datos reales se apunta a la **raíz de
+publicación**, la que contiene `actual.json` y `generaciones/`, no a una
+carpeta de CSV:
 
 ```bash
 DASHBOARD_DATA_DIR=output streamlit run dashboard/app.py
@@ -79,12 +130,12 @@ decimales, como pide el contrato, para que la cifra concilie con la de T01.
 
 **Gráficos**, uno por eje del análisis:
 
-| Eje | Gráfico |
-| :--- | :--- |
-| Clientes | Personas con una compra frente a repetidoras |
-| Geografía | Importe de pagos por estado del cliente |
-| Tiempo | Pedidos por mes de compra |
-| Vendedores | Importe de productos, con selector vendedores/categorías |
+| Eje | Gráfico | Lo que señala |
+| :--- | :--- | :--- |
+| Clientes | Personas con una compra frente a repetidoras | El reparto, con su porcentaje escrito |
+| Geografía | Importe de pagos por estado del cliente | Un `*` y la barra rayada marcan los estados con pedidos sin registro de pago; los que no tienen ningún pago se nombran aparte, porque su importe es «No disponible» y no cero |
+| Tiempo | Pedidos por mes de compra | Los meses sin pedidos salen a cero; el punto hueco marca los meses que la selección o los datos no cubren enteros |
+| Vendedores | Importe de productos, con selector vendedores/categorías | Los diez primeros, identificados como parciales; la tabla completa va debajo con el mismo criterio |
 
 ## Decisiones que se notan al usarlo
 
@@ -128,6 +179,19 @@ multiplicaría las filas: con las fixtures el importe pasaría de 1.463,00 a
 26 %. Hay un test que fija ese número.
 
 **El ranking usa el precio del producto**, sin flete y sin el importe pagado.
+Un pedido con artículos de dos vendedores reparte el importe de cada uno: nadie
+recibe el pago completo del pedido. El gráfico enseña diez y lo dice; el total
+del marketplace no es eso, y la tabla completa está debajo con el mismo orden.
+
+**Un mes a medias no es una caída de ventas.** El último mes de una salida de
+Olist está cortado, y su bajada en la línea se lee como un desplome cuando lo
+único que pasa es que faltan días. El punto hueco y el globo de datos dicen
+cuántos días se están contando. Lo mismo con el periodo elegido: empezar el
+día 10 deja ese mes incompleto.
+
+**Un periodo al revés es un error, no cero pedidos.** Si el inicio fuese
+posterior al fin, devolver cero se leería como «no hubo ventas en esas
+fechas», que es una afirmación sobre los datos y no sobre los filtros.
 
 **Los nombres de los estados son solo presentación.** El dato sigue siendo el
 código de dos letras —`SP`, `RJ`, `MG`— en los CSV, en los filtros y en todos
@@ -142,13 +206,19 @@ portugués, que es como se llaman.
 | :--- | :--- |
 | `app.py` | La página: filtros, indicadores, gráficos y tabla |
 | `config.py` | Rutas y nombres de columna. **Lo único que cambia si el contrato cambia** |
-| `tablas.py` | Lee los CSV, los comprueba, el manifiesto y la huella de la generación. Solo pandas, así que se puede probar |
+| `tablas.py` | Elige la generación, lee los CSV y los comprueba contra el manifiesto y el contrato. Solo pandas, así que se puede probar |
 | `data_loader.py` | Lo único que depende de Streamlit: la caché |
 | `metrics.py` | Los cinco indicadores y los cuatro agregados. Funciones puras |
 | `charts.py` | Los cuatro gráficos |
 | `fixtures/` | Datos ficticios y sus totales calculados a mano |
-| `tests/test_metrics.py` | Cálculos, filtros y etiquetas |
-| `tests/test_salida.py` | Lectura, bloqueos, manifiesto y segunda generación |
+| `tests/test_metrics.py` | Cálculos, filtros, cobertura y etiquetas |
+| `tests/test_salida.py` | Lectura y bloqueos del contrato de datos |
+| `tests/test_generacion.py` | Selector, manifiesto, integridad y lectura durante una actualización |
+| `tests/test_contrato_t01.py` | Los cinco indicadores contra los siete casos de aceptación de T01 |
+| `tests/test_publicacion_t06.py` | Una generación publicada por el módulo real de T06, leída por el dashboard |
+| `tests/test_graficos.py` | Lo que dibujan los gráficos: el top diez, las marcas de cobertura y los huecos |
+| `tests/test_pantalla.py` | La página entera con el arnés de Streamlit, sin navegador |
+| `tests/test_revision_t08.py` | Un caso por punto de la revisión de jcxk sobre T08, para que ninguno vuelva |
 
 Los cálculos están separados de la interfaz a propósito: `metrics.py` recibe
 DataFrames y devuelve números, sin importar Streamlit. Por eso las pruebas se
@@ -160,65 +230,60 @@ ejecutan sin levantar el dashboard.
 pytest dashboard/tests -v
 ```
 
-O dentro del contenedor, montando el código encima, que es como se verifican
-sin instalar nada en la máquina:
+O dentro del contenedor, montando el repositorio encima, que es como se
+verifican sin instalar nada en la máquina:
 
 ```bash
-docker run --rm -v "$PWD/dashboard:/app/dashboard:ro" -w /app dashboard-olist \
+docker run --rm -v "$PWD:/app:ro" -w /app dashboard-olist \
   sh -c "pip install -q --user pytest && python -m pytest dashboard/tests -q -p no:cacheprovider"
 ```
+
+Se monta el repositorio entero, y no solo `dashboard/`: las pruebas del
+contrato leen los ejemplos de T01 de `docs/verification/` y la de publicación
+importa `etl/publication/store.py`. Montando solo la carpeta del dashboard, las
+primeras fallaban y la última se saltaba sin decir nada. Lo señaló jcxk al
+revisar T08.
 
 La imagen no lleva las pruebas: una imagen de ejecución no tiene por qué. Y
 corre como usuario `panel`, no como root, así que `-p no:cacheprovider` evita
 que pytest intente escribir su caché en `/app`.
 
-69 pruebas, solo necesitan pandas y las fixtures. Los valores esperados están
-calculados a mano en [`fixtures/README.md`](fixtures/README.md): ninguno lo
-produce la función que se está probando.
+131 pruebas. Sin MySQL y sin Olist real: los datos son las fixtures y los
+ejemplos ficticios de T01. Los valores esperados están calculados a mano en
+[`fixtures/README.md`](fixtures/README.md) y en
+[`docs/verification/t01_examples.json`](../docs/verification/t01_examples.json):
+ninguno lo produce la función que se está probando.
 
-Las evidencias de la verificación completa —versiones, comandos y resultados
-reales, incluidos los que quedan pendientes— están en
-[`docs/verification/T07.md`](../docs/verification/T07.md).
+Los archivos que necesitan Streamlit —`test_pantalla.py`, `test_graficos.py`
+y `test_revision_t08.py`— se saltan solos si no está, porque el perfil de EDA
+de T02 no lo instala. `test_publicacion_t06.py` **no** se salta: importa el
+publicador de T06 con un import normal, de modo que si cambia de sitio la
+prueba falle en vez de desaparecer.
 
-## Pendiente de acordar con el equipo
+Las evidencias de la verificación —versiones, comandos y resultados reales,
+incluidos los que quedan pendientes— están en
+[`docs/verification/T07.md`](../docs/verification/T07.md) y
+[`docs/verification/T08.md`](../docs/verification/T08.md).
 
-El contrato de datos ([#1](../../issues/1), T01) **ya está acordado y en
-`main`**, y este bloque está alineado con él: los nombres de columna de
-`config.py` son los suyos, se agrupa por la categoría original, el importe
-distingue «No disponible» de cero, los retrasos aplican sus dos exclusiones y
-los porcentajes redondean la mitad hacia arriba.
+## Lo que queda por comprobar
 
-Quedan dos cosas provisionales, marcadas en el código:
+El contrato de datos ([#1](../../issues/1), T01) y el acuerdo de publicación
+([#6](../../issues/6), T06) **están acordados y en `main`**, y este bloque los
+sigue: los nombres de columna de `config.py` son los del contrato, la lectura
+usa el selector y el manifiesto de T06, y las comprobaciones de integridad se
+ejecutan antes de calcular.
 
-| Qué | Quién lo cierra | Mientras tanto |
-| :--- | :--- | :--- |
-| Ruta de la salida y sitio de las pruebas | [#2](../../issues/2) T02 | `output/` y `dashboard/tests/` |
-| Cómo se identifica una generación completa | [#6](../../issues/6) T06 | Tamaño y fecha de los CSV |
+Lo que todavía no se ha hecho es el recorrido con **Olist real**: publicar una
+generación desde MySQL con los nueve CSV originales y contrastar las cifras del
+dashboard con consultas SQL independientes. Hace falta Docker, el dataset
+descargado y las consultas de T04. Va en [#9](../../issues/9) (Windows) y
+[#10](../../issues/10) (Mac), y mientras no se haga, las cifras probadas son
+las de datos ficticios.
 
-La segunda es la que más importa. Escribir tres archivos no es instantáneo: si
-el dashboard lee mientras el ETL escribe, puede mezclar el `pedidos.csv` nuevo
-con el `pagos.csv` anterior y mostrar cifras que no se corresponden, sin que
-nada lo delate. T06 habla de un «manifiesto/puntero activado al final,
-coordinada con T07/T08», pero el mecanismo todavía no está decidido.
-
-`data_loader.leer_manifiesto()` supone, **como propuesta**, un JSON así:
-
-```json
-{
-  "id_ejecucion": "20261202-1430",
-  "fecha": "2026-12-02T14:30:00",
-  "advertencias": {"pedidos_sin_fecha_entrega": 8}
-}
-```
-
-De ahí saldrían tres cosas de la pantalla: la fecha de los datos en la
-cabecera, los avisos de calidad, y la invalidación de la caché cuando el ETL
-vuelve a publicar. Sin manifiesto, el apaño actual mira el tamaño y la fecha
-de modificación de los tres archivos: sirve para desarrollar, pero no detecta
-una generación a medio escribir.
-
-Cuando se acuerde, se cambian `leer_manifiesto()` e `identidad_salida()`. El
-resto del dashboard no se entera.
+En las rutas ya no queda nada provisional: `output/` es la raíz de publicación
+del acuerdo de T06, y `dashboard/tests/` es lo que ejecuta el runner común de
+T02 (`tools/python_checks.py`). Lo que queda pendiente es el recorrido con
+Olist real de los dos párrafos de arriba.
 
 ---
 

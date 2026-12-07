@@ -1,8 +1,11 @@
-"""Pruebas de lectura y validación de una generación - issue #7 (T07).
+"""Pruebas de lectura y validación de los tres CSV - issues #7 y #8.
 
 Lo que se comprueba aquí es cuándo el dashboard puede usar una salida y
-cuándo no, y cómo se identifica una generación para que la caché no
-perpetúe cifras anteriores.
+cuándo no, leyendo CSV sueltos: las reglas del contrato de datos (T01), que
+no dependen de cómo se publiquen los archivos.
+
+El protocolo de publicación de T06 —selector, manifiesto, hashes— se prueba
+aparte, en `test_generacion.py`.
 
 Solo pandas y las fixtures. Nada de Streamlit ni de MySQL.
 """
@@ -37,7 +40,7 @@ def test_una_clave_duplicada_bloquea_en_vez_de_reventar():
         ayudas.duplicar_primera_fila(carpeta / config.ARCHIVOS["pedidos"])
 
         try:
-            tablas.leer_salida(carpeta)
+            tablas.leer_salida(carpeta, "sueltos")
         except tablas.SalidaInvalida as error:
             mensaje = str(error)
         else:
@@ -56,7 +59,7 @@ def test_un_pago_sin_pedido_bloquea():
         ayudas.quitar_filas(carpeta / config.ARCHIVOS["articulos"], ["O10"])
 
         try:
-            tablas.leer_salida(carpeta)
+            tablas.leer_salida(carpeta, "sueltos")
         except tablas.SalidaInvalida as error:
             assert "pagos_sin_pedido" in str(error)
         else:
@@ -78,7 +81,7 @@ def test_una_fecha_de_compra_ilegible_bloquea():
             encoding="utf-8")
 
         try:
-            tablas.leer_salida(carpeta)
+            tablas.leer_salida(carpeta, "sueltos")
         except tablas.SalidaInvalida as error:
             mensaje = str(error)
         else:
@@ -96,7 +99,7 @@ def test_un_bloqueo_nombra_todos_los_problemas():
         ayudas.duplicar_primera_fila(carpeta / config.ARCHIVOS["pagos"])
 
         try:
-            tablas.leer_salida(carpeta)
+            tablas.leer_salida(carpeta, "sueltos")
         except tablas.SalidaInvalida as error:
             mensaje = str(error)
         else:
@@ -129,7 +132,7 @@ def test_un_importe_invalido_bloquea_y_dice_donde():
                 .replace("credit_card,1,100.00", "credit_card,1," + valor),
                 encoding="utf-8")
             try:
-                tablas.leer_salida(carpeta)
+                tablas.leer_salida(carpeta, "sueltos")
             except tablas.SalidaInvalida as error:
                 mensaje = str(error)
             else:
@@ -165,7 +168,7 @@ def test_un_campo_obligatorio_vacio_bloquea():
                 ruta.read_text(encoding="utf-8").replace(viejo, nuevo),
                 encoding="utf-8")
             try:
-                tablas.leer_salida(carpeta)
+                tablas.leer_salida(carpeta, "sueltos")
             except tablas.SalidaInvalida as error:
                 mensaje = str(error)
             else:
@@ -193,7 +196,7 @@ def test_una_fecha_ilegible_bloquea_y_una_ausente_no():
             ruta.read_text(encoding="utf-8")
             .replace(entrega_de_o03, "no-es-una-fecha"), encoding="utf-8")
         try:
-            tablas.leer_salida(carpeta)
+            tablas.leer_salida(carpeta, "sueltos")
         except tablas.SalidaInvalida as error:
             assert "columna fecha_entrega" in str(error)
             assert "no es una fecha" in str(error)
@@ -208,7 +211,7 @@ def test_una_fecha_ilegible_bloquea_y_una_ausente_no():
             ruta.read_text(encoding="utf-8").replace(entrega_de_o03, ""),
             encoding="utf-8")
 
-        salida = tablas.leer_salida(carpeta)
+        salida = tablas.leer_salida(carpeta, "sueltos")
 
     pedidos = metrics.filtrar_pedidos(salida["tablas"]["pedidos"])
     porcentaje, excluidas = metrics.pct_entregas_tardias(pedidos)
@@ -227,7 +230,7 @@ def test_un_precio_de_cero_bloquea():
             encoding="utf-8")
 
         try:
-            tablas.leer_salida(carpeta)
+            tablas.leer_salida(carpeta, "sueltos")
         except tablas.SalidaInvalida as error:
             assert "columna precio" in str(error)
             assert "mayor que 0" in str(error)
@@ -249,7 +252,7 @@ def test_los_identificadores_se_conservan_como_texto():
 
 
 def test_las_fixtures_se_leen_sin_bloqueos_ni_advertencias():
-    salida = tablas.leer_salida(config.DIRECTORIO_FIXTURES)
+    salida = tablas.leer_salida(config.DIRECTORIO_FIXTURES, "demo")
 
     assert salida["advertencias"] == {}
     assert len(salida["tablas"]["pedidos"]) == 10
@@ -267,7 +270,7 @@ def test_un_pedido_no_entregado_bloquea():
             encoding="utf-8")
 
         try:
-            tablas.leer_salida(carpeta)
+            tablas.leer_salida(carpeta, "sueltos")
         except tablas.SalidaInvalida as error:
             assert "pedidos_fuera_de_delivered: 1" in str(error)
         else:
@@ -288,14 +291,14 @@ def test_una_advertencia_no_bloquea():
             .replace("credit_card,1,100.00", "credit_card,0,100.00"),
             encoding="utf-8")
 
-        salida = tablas.leer_salida(carpeta)
+        salida = tablas.leer_salida(carpeta, "sueltos")
 
     assert salida["advertencias"] == {"pagos_con_cuotas_cero": 1}
     assert len(salida["tablas"]["pagos"]) == 11
 
 
 # ---------------------------------------------------------------------------
-# De qué carpeta se lee
+# De qué carpeta se lee cuando no hay generación publicada
 # ---------------------------------------------------------------------------
 
 def test_sin_ninguna_salida_se_usa_la_demostracion(monkeypatch):
@@ -304,10 +307,11 @@ def test_sin_ninguna_salida_se_usa_la_demostracion(monkeypatch):
         monkeypatch.setattr(config, "DIRECTORIO_SALIDA",
                             pathlib.Path(temporal) / "output")
 
-        carpeta, es_demo = tablas.directorio_datos()
+        origen = tablas.seleccionar_origen()
 
-    assert es_demo
-    assert carpeta == config.DIRECTORIO_FIXTURES
+    assert origen.es_demo
+    assert origen.directorio == config.DIRECTORIO_FIXTURES
+    assert origen.identidad.startswith("demo:")
 
 
 def test_una_salida_a_medias_no_cae_en_la_demostracion(monkeypatch):
@@ -323,31 +327,51 @@ def test_una_salida_a_medias_no_cae_en_la_demostracion(monkeypatch):
         monkeypatch.delenv(config.VARIABLE_ENTORNO_DATOS, raising=False)
         monkeypatch.setattr(config, "DIRECTORIO_SALIDA", salida)
 
-        carpeta, es_demo = tablas.directorio_datos()
-        assert not es_demo
-        assert carpeta == salida
-
         try:
-            tablas.leer_salida(carpeta)
-        except tablas.SalidaNoDisponible as error:
+            tablas.seleccionar_origen()
+        except tablas.SalidaInvalida as error:
             mensaje = str(error)
         else:
             raise AssertionError("tendría que haber avisado")
 
-    assert "incompleta" in mensaje
     assert config.ARCHIVOS["pagos"] in mensaje
+    assert config.ARCHIVO_SELECTOR in mensaje
 
 
-def test_una_salida_completa_se_lee_y_no_es_demostracion(monkeypatch):
+def test_csv_sueltos_se_leen_avisando_de_que_no_son_una_generacion(monkeypatch):
+    """Sirven para revisar la interfaz, y la pantalla lo dice.
+
+    No es la sustitución silenciosa que prohíbe T06: solo se llega aquí
+    cuando **no hay** selector. Con selector, una carpeta que no se pueda
+    usar es un error, no una invitación a buscar otros archivos.
+    """
     with tempfile.TemporaryDirectory() as temporal:
         salida = ayudas.copiar_fixtures(pathlib.Path(temporal) / "output")
         monkeypatch.delenv(config.VARIABLE_ENTORNO_DATOS, raising=False)
         monkeypatch.setattr(config, "DIRECTORIO_SALIDA", salida)
 
-        carpeta, es_demo = tablas.directorio_datos()
-        assert not es_demo
-        assert carpeta == salida
-        assert len(tablas.leer_salida(carpeta)["tablas"]["pedidos"]) == 10
+        origen = tablas.seleccionar_origen()
+        assert origen.modo == "sueltos"
+        assert not origen.es_publicada
+        assert origen.directorio == salida
+        assert len(tablas.leer_salida(origen.directorio,
+                                      origen.modo)["tablas"]["pedidos"]) == 10
+
+
+def test_una_carpeta_configurada_y_vacia_no_pasa_a_la_demostracion(monkeypatch):
+    """Quien configura la variable espera datos reales, no fixtures."""
+    with tempfile.TemporaryDirectory() as temporal:
+        monkeypatch.setenv(config.VARIABLE_ENTORNO_DATOS, temporal)
+
+        try:
+            tablas.seleccionar_origen()
+        except tablas.SalidaNoDisponible as error:
+            mensaje = str(error)
+        else:
+            raise AssertionError("tendría que haber avisado")
+
+    assert "No hay datos válidos disponibles" in mensaje
+    assert config.VARIABLE_ENTORNO_DATOS in mensaje
 
 
 # ---------------------------------------------------------------------------
@@ -361,7 +385,7 @@ def test_una_salida_completa_se_lee_y_no_es_demostracion(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_una_salida_completa_tiene_huella():
-    assert tablas.identidad_salida(config.DIRECTORIO_FIXTURES)
+    assert tablas.huella_contenido(config.DIRECTORIO_FIXTURES)
 
 
 def test_si_falta_un_archivo_la_huella_esta_vacia():
@@ -370,16 +394,16 @@ def test_si_falta_un_archivo_la_huella_esta_vacia():
         carpeta = ayudas.copiar_fixtures(temporal)
         (carpeta / config.ARCHIVOS["pagos"]).unlink()
 
-        assert tablas.identidad_salida(carpeta) == ""
+        assert tablas.huella_contenido(carpeta) == ""
 
 
 def test_cambiar_el_contenido_cambia_la_huella():
     with tempfile.TemporaryDirectory() as temporal:
         carpeta = ayudas.copiar_fixtures(temporal)
-        antes = tablas.identidad_salida(carpeta)
+        antes = tablas.huella_contenido(carpeta)
 
         ayudas.quitar_filas(carpeta / config.ARCHIVOS["pagos"], ["O10"])
-        despues = tablas.identidad_salida(carpeta)
+        despues = tablas.huella_contenido(carpeta)
 
     assert antes and despues
     assert antes != despues
@@ -395,11 +419,11 @@ def test_reescribir_un_csv_identico_no_cambia_la_huella():
     """
     with tempfile.TemporaryDirectory() as temporal:
         carpeta = ayudas.copiar_fixtures(temporal)
-        antes = tablas.identidad_salida(carpeta)
+        antes = tablas.huella_contenido(carpeta)
 
         ayudas.envejecer(carpeta / config.ARCHIVOS["pedidos"])
 
-        assert tablas.identidad_salida(carpeta) == antes
+        assert tablas.huella_contenido(carpeta) == antes
 
 
 def test_la_huella_detecta_un_cambio_del_mismo_tamano():
@@ -413,7 +437,7 @@ def test_la_huella_detecta_un_cambio_del_mismo_tamano():
         carpeta = ayudas.copiar_fixtures(temporal)
         ruta = carpeta / config.ARCHIVOS["pagos"]
 
-        antes_huella = tablas.identidad_salida(carpeta)
+        antes_huella = tablas.huella_contenido(carpeta)
         antes_stat = ruta.stat()
 
         ayudas.reescribir_conservando_tamano_y_fecha(
@@ -423,54 +447,13 @@ def test_la_huella_detecta_un_cambio_del_mismo_tamano():
         assert ruta.stat().st_size == antes_stat.st_size
         assert int(ruta.stat().st_mtime) == int(antes_stat.st_mtime)
 
-        despues_huella = tablas.identidad_salida(carpeta)
-        salida = tablas.leer_salida(carpeta)
+        despues_huella = tablas.huella_contenido(carpeta)
+        salida = tablas.leer_salida(carpeta, "sueltos")
 
     assert antes_huella != despues_huella
     pedidos = metrics.filtrar_pedidos(salida["tablas"]["pedidos"])
     pagos = metrics.restringir_por_pedidos(salida["tablas"]["pagos"], pedidos)
     assert metrics.importe_pagos(pagos) == Decimal("1464.00")
-
-
-def test_con_manifiesto_manda_el_id_de_ejecucion():
-    with tempfile.TemporaryDirectory() as temporal:
-        carpeta = ayudas.copiar_fixtures(temporal)
-        ayudas.escribir_manifiesto(carpeta, id_ejecucion="gen-A")
-
-        assert tablas.identidad_salida(carpeta) == "manifiesto:gen-A"
-
-        ayudas.escribir_manifiesto(carpeta, id_ejecucion="gen-B")
-        assert tablas.identidad_salida(carpeta) == "manifiesto:gen-B"
-
-
-def test_un_manifiesto_ilegible_no_rompe_nada():
-    """Se cae al hash del contenido en vez de fallar."""
-    with tempfile.TemporaryDirectory() as temporal:
-        carpeta = ayudas.copiar_fixtures(temporal)
-        (carpeta / config.ARCHIVO_MANIFIESTO).write_text("{roto",
-                                                         encoding="utf-8")
-
-        assert tablas.leer_manifiesto(carpeta) is None
-        assert tablas.identidad_salida(carpeta).startswith("hash:")
-
-
-def test_la_fecha_y_las_advertencias_salen_del_manifiesto():
-    with tempfile.TemporaryDirectory() as temporal:
-        carpeta = ayudas.copiar_fixtures(temporal)
-        ayudas.escribir_manifiesto(
-            carpeta, id_ejecucion="gen-A", fecha="2026-12-02T09:00:00",
-            advertencias={"pedidos_sin_fecha_entrega": 8})
-
-        salida = tablas.leer_salida(carpeta)
-
-    assert salida["fecha_datos"] == "2026-12-02T09:00:00"
-    assert salida["advertencias"]["pedidos_sin_fecha_entrega"] == 8
-
-
-def test_sin_manifiesto_la_fecha_es_la_del_archivo():
-    salida = tablas.leer_salida(config.DIRECTORIO_FIXTURES)
-    # Formato aproximado del apaño: YYYY-MM-DD HH:MM
-    assert len(salida["fecha_datos"]) == 16
 
 
 # ---------------------------------------------------------------------------
@@ -493,32 +476,39 @@ def cifras_de(salida) -> dict:
     }
 
 
-def test_una_segunda_generacion_no_arrastra_las_cifras_anteriores():
+def test_una_segunda_lectura_no_arrastra_las_cifras_anteriores():
     with tempfile.TemporaryDirectory() as temporal:
         carpeta = ayudas.copiar_fixtures(temporal)
-        ayudas.escribir_manifiesto(carpeta, id_ejecucion="gen-A",
-                                   fecha="2026-12-02T09:00:00")
-        primera = tablas.leer_salida(carpeta)
-        huella_a = tablas.identidad_salida(carpeta)
+        primera = tablas.leer_salida(carpeta, "sueltos")
+        huella_a = tablas.huella_contenido(carpeta)
 
         assert cifras_de(primera) == {"pedidos": 10, "personas": 8,
                                       "importe": Decimal("1463.00")}
-        assert primera["fecha_datos"] == "2026-12-02T09:00:00"
 
         # El ETL vuelve a ejecutarse y publica una salida sin dos pedidos.
         for nombre in config.ARCHIVOS.values():
             ayudas.quitar_filas(carpeta / nombre, ["O09", "O10"])
-        ayudas.escribir_manifiesto(carpeta, id_ejecucion="gen-B",
-                                   fecha="2026-12-02T18:30:00")
-        segunda = tablas.leer_salida(carpeta)
-        huella_b = tablas.identidad_salida(carpeta)
+        segunda = tablas.leer_salida(carpeta, "sueltos")
+        huella_b = tablas.huella_contenido(carpeta)
 
     assert cifras_de(segunda) == {"pedidos": 8, "personas": 6,
                                   "importe": Decimal("1265.00")}
-    assert segunda["fecha_datos"] == "2026-12-02T18:30:00"
     assert huella_a != huella_b
     assert segunda["advertencias"] == {}
 
     # Y la primera lectura conserva sus propias cifras: no se contaminan.
     assert cifras_de(primera) == {"pedidos": 10, "personas": 8,
                                   "importe": Decimal("1463.00")}
+
+
+def test_sin_manifiesto_la_fecha_es_la_del_archivo():
+    """Con CSV sueltos no hay manifiesto, así que no hay fecha publicada.
+
+    Se usa la del archivo de pedidos, que es una aproximación y se identifica
+    como tal en pantalla.
+    """
+    salida = tablas.leer_salida(config.DIRECTORIO_FIXTURES, "demo")
+
+    assert salida["manifiesto"] == {}
+    # Formato del apaño: YYYY-MM-DD HH:MM
+    assert len(salida["fecha_datos"]) == 16
