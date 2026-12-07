@@ -434,3 +434,44 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   ninguna de las siete de T01.
 - Respuesta punto por punto en `docs/verification/T08.md`. No se publican comentarios ni se
   cierra #8 sin autorización.
+
+## 2026-12-07 · T09: recorrido completo con Olist real en Windows
+
+- Ejecutados los siete pasos de #9 en Windows 11 con Docker 29.10.1 y Compose v5.8.1, desde un
+  clon nuevo en una ruta con espacio. Dos llevan matiz: la publicación de T06 se lanza a mano,
+  porque Compose no tiene servicio para ella, y la pantalla se comprobó con el runtime de Streamlit
+  dentro del contenedor, sin capturas de navegador.
+- Aislamiento: en la máquina ya había un MySQL del proyecto con Olist importado, y reimportar ahí
+  habría exigido destruir ese volumen, que el paso 6 prohíbe. Todo el recorrido se hizo en un
+  proyecto Compose aparte (`olist-t09`, puertos 3307 y 8502, volumen propio); del entorno del
+  equipo solo se leyó. Al terminar se retiraron contenedores, red, volumen y clon.
+- Revisión verificada `49bd22f`. Mientras corría el recorrido, jcxk integró la PR #21 (merge
+  `126e9ca`, 10:45 UTC; las ejecuciones de la ETL son de las 10:57 y 10:58), y comprobado después
+  los dos árboles son idénticos: lo verificado es exactamente lo que `main` tiene hoy.
+- Resultado: dataset verificado (10,7 s), nueve tablas importadas (18,7 s) con los recuentos
+  canónicos, comprobaciones de T04 sin una sola diferencia, ETL dos veces (22,6 y 23,2 s) con los
+  mismos recuentos e importes y la primera generación intacta, y dashboard `healthy` sirviendo con
+  `output` en solo lectura.
+- **Lo que esto cierra de T08**: los cinco indicadores coinciden con consultas SQL independientes
+  sobre las tablas de origen, sin filtros y con la selección `SP` + compras de 2017, al céntimo y
+  a la unidad. 96.478 pedidos, 93.358 personas, 3,00 % repiten, 15.422.461,77 BRL y 6,77 % tardías
+  con 8 excluidas; y 17.071 / 16.555 / 2,87 % / 2.428.416,08 / 3,81 % en la selección.
+- Un fallo propio, registrado por si le pasa a alguien más: en Git Bash los argumentos que
+  empiezan por `/` se reescriben a rutas de Windows, así que el contenedor recibía
+  `--output-dir "C:/Program Files/Git/app/output"`. La ETL estaba bien; desde PowerShell publica a
+  la primera. Propuesta de frase para la guía de Docker, pendiente de acordar con Juan Carlos.
+- Huecos que solo se ven haciendo el recorrido, con responsable en la evidencia: Compose no tiene
+  servicio para publicar (hay que construir y lanzar la imagen de T06 a mano), `task demo` acaba
+  en los recuentos, el manifiesto publica `revision: null` porque el contenedor no ve `.git`, y
+  `.env.example` no documenta `COMPOSE_PROJECT_NAME`, que es lo que permite una revisión aislada.
+- No se corrigió código de nadie: los defectos los arregla quien tiene el bloque. No se tocó el
+  volumen ni el `.env` del equipo, ni se publicaron identificadores de pedido o de vendedor.
+- Revisión de jcxk sobre `df4fb59`: reprodujo las cinco cifras con SQL propio en Mac y señaló que
+  el paso 4 no era reproducible con lo escrito y que faltaba evidencia de los cuatro gráficos.
+  Las dos cosas estaban bien vistas, así que se repitió el recorrido entero en un entorno nuevo:
+  ahora la evidencia lleva las órdenes literales de la publicación y los cuatro gráficos
+  contrastados con SQL, serie a serie, sin filtros y con dos selecciones.
+- De esa segunda vuelta sale un fallo nuevo, anotado para David: una de cinco publicaciones se
+  bloqueó con «T04 source blocking checks failed», sin publicar nada y sin reproducirse después.
+  El mensaje culpa a los datos, que están bien.
+- Procedimiento, tiempos y tablas en `docs/verification/T09.md`.

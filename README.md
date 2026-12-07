@@ -23,7 +23,9 @@ flowchart LR
 Hoy funcionan ① y ②. El ETL (③) valida y publica, como entrega parcial. El dashboard (④) lee esa publicación
 —selector, generación y manifiesto— y comprueba los archivos antes de calcular; si todavía no hay ninguna
 generación, avisa de que no hay datos válidos y enseña datos de demostración. El recorrido completo con Olist
-real sobre Docker está pendiente de verificar en Windows y Mac.
+real sobre Docker está verificado en Windows ([T09](docs/verification/T09.md)): las cifras y los gráficos
+cuadran con SQL, y la publicación del ETL se lanza a mano, porque Compose todavía no tiene un servicio para
+ella. En Mac queda pendiente ([#10](https://github.com/IA-P1-BCN/caro-dav-jc-prj-data-automation/issues/10)).
 
 Las reglas de cada paso (columnas, claves, indicadores) están en la
 [especificación](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md).
@@ -45,6 +47,8 @@ Paso a paso y solución de problemas: [docs/setup-docker.md](docs/setup-docker.m
 - [Preparación ETL (T05)](etl/README.md) y [verificación](docs/verification/T05.md)
 - [Exploración Olist (T11)](analysis/olist_eda.ipynb) y [reproducción y límites](docs/verification/T11.md)
 - [Origen del dataset](docs/data-provenance.md)
+- [Recorrido completo con Docker en Windows (T09)](docs/verification/T09.md): el
+  camino entero con Olist real, con tiempos y cifras contrastadas con SQL
 - [Entorno Python y notebooks](docs/development.md) y [comprobación T02](docs/verification/T02.md)
 - [Bitácora](docs/project-log.md) y [estado de automatización](docs/project-automation.md)
 - [Acuerdos del equipo](AGENTS.md) y [evidencias de verificación](docs/verification/)
