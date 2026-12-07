@@ -22,8 +22,13 @@
 | 5. Importar las 9 tablas | `task db:import` | `docker compose --profile tools run --rm importer` |
 | 6. Ver recuentos (solo lectura) | `task db:counts` | `docker compose --profile tools run --rm --entrypoint bash importer /scripts/db-counts.sh` |
 | 7. Comprobar las consultas de T04 (solo lectura) | `task queries:check` | `docker compose --profile tools run --rm --entrypoint bash importer /scripts/queries.sh check` |
+| 8. Publicar una generación de los tres CSV (ETL, T06) | `task etl:publish` | `docker build -t olist-etl:t05-local ./etl`, `docker build -t olist-etl:publish --build-arg EXTRACTION_IMAGE=olist-etl:t05-local -f etl/publication/Dockerfile .` y `docker compose --profile etl run --rm publisher` |
+| 9. Abrir el dashboard en <http://127.0.0.1:8501> | `task dashboard:up` | `docker compose --profile dashboard up -d --build --wait dashboard` |
 
-- `task demo` hace los pasos 1 y 3–7 de una vez. Se puede repetir: si las 9 tablas ya existen, se
+- `task demo` hace los pasos 1 y 3–9 de una vez (unos 55 s en un Mac con la base ya importada).
+  Cada ejecución publica una generación nueva en `output/generaciones/` y mueve `output/actual.json`
+  a ella; las anteriores se conservan. Si una comprobación bloquea, no se publica nada.
+- `task dashboard:stop` para el dashboard; MySQL y `output/` se conservan. Se puede repetir: si las 9 tablas ya existen, se
   salta la importación (`SKIP_IF_IMPORTED=1`) en lugar de fallar. Una importación parcial sigue
   rechazándose.
 - `task setup` hace los pasos 1 y 3.

@@ -17,7 +17,7 @@ tasks:
     silent: true
 
   demo:
-    desc: "Full run: .env (kept if present) → dataset → MySQL → import (skipped if done) → counts. Safe to repeat."
+    desc: "Full run: .env (kept if present) → dataset → MySQL → import (skipped if done) → checks → ETL publication → dashboard. Safe to repeat."
     cmds:
       - task: env:copy
       - task: data:fetch
@@ -25,7 +25,8 @@ tasks:
       - '{{.COMPOSE}} --profile tools run --rm -e SKIP_IF_IMPORTED=1 importer'
       - task: db:counts
       - task: queries:check
-      # ETL (T05/T06) and dashboard (T07/T08) steps are added here when they land.
+      - task: etl:publish
+      - task: dashboard:up
 
   # --- setup -------------------------------------------------------------
   setup:
@@ -122,6 +123,31 @@ tasks:
     desc: "Read-only: blocking checks and reconciliation of the 3 queries against MySQL (fails if any is not 0)"
     cmds:
       - '{{.COMPOSE}} --profile tools run --rm --entrypoint bash importer /scripts/queries.sh check'
+
+  # --- ETL and dashboard ---------------------------------------------------
+  etl:build:
+    desc: "Build the two local ETL images: T05 extraction base, then T06 publisher on top"
+    cmds:
+      - docker build -t olist-etl:t05-local ./etl
+      - docker build -t olist-etl:publish --build-arg EXTRACTION_IMAGE=olist-etl:t05-local -f etl/publication/Dockerfile .
+
+  etl:publish:
+    desc: "Publish one validated generation of the three CSVs into ./output (blocks if checks fail)"
+    cmds:
+      - task: etl:build
+      - mkdir -p output
+      - '{{.COMPOSE}} --profile etl run --rm publisher'
+
+  dashboard:up:
+    desc: "Build and start the dashboard (reads ./output read-only) on 127.0.0.1, port DASHBOARD_HOST_PORT (8501)"
+    cmds:
+      - '{{.COMPOSE}} --profile dashboard up -d --build --wait dashboard'
+      - '{{.COMPOSE}} --profile dashboard port dashboard 8501'
+
+  dashboard:stop:
+    desc: "Stop the dashboard container (keeps ./output and the MySQL volume)"
+    cmds:
+      - '{{.COMPOSE}} --profile dashboard stop dashboard'
 
   db:stop:
     desc: Stop the containers (data is kept in the volume)

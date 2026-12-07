@@ -13,7 +13,11 @@ aquí no se redefinen.
 
 ## Cómo usarlas
 - **La ETL lee estos ficheros tal cual**, sin copiarlos: un único `SELECT` por fichero, con `;` final
-  y sin `;` en los comentarios. No modifican nada en MySQL.
+  y sin `;` en los comentarios. **Nada después del `;` final**, ni siquiera un comentario: el script
+  y la ETL quitan ese `;` para meter la consulta dentro de otra. No modifican nada en MySQL.
+- `queries/checks/blocking.sql` y `reconcile.sql` también los ejecuta la ETL (T06) antes de
+  publicar: sus nombres de columna y los ocho conceptos de conciliación son una interfaz.
+  Cambiarlos rompe la publicación.
 - Devuelven **tipos nativos** de MySQL: `CHAR` para los ID, `DATETIME`, `DECIMAL(10,2)` para el
   dinero y `SMALLINT` para los enteros. La ETL los escribe en el formato CSV de T01 (fechas
   `YYYY-MM-DD HH:MM:SS`, dos decimales, nulo como campo vacío). El importe no debe pasar por `float`.

@@ -66,6 +66,25 @@ services:
       - ./output:/app/output
       - ./queries:/app/queries:ro
 
+  # Publishes one validated generation (T06) into ./output. Built by `task etl:build`
+  # (two local images, no registry); run with `task etl:publish`.
+  publisher:
+    profiles: ["etl"]
+    image: olist-etl:publish
+    pull_policy: never
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      ETL_TIMEOUT_SECONDS: ${ETL_TIMEOUT_SECONDS:-120}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./output:/app/output
+      - ./queries:/app/queries:ro
+    command: ["--output-dir", "/app/output", "--queries-dir", "/app/queries"]
+
   dashboard:
     profiles: ["dashboard"]
     build: ./dashboard

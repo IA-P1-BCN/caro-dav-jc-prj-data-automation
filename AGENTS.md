@@ -40,7 +40,7 @@ fichero. Lee solo lo que necesites. Base compartida de T02 (#2).
   conciliaciones y salidas agregadas antes de incorporarlas al notebook versionado.
 
 ## Comandos
-`task --list` muestra todos. `task demo` cubre infraestructura/importación, no el EDA.
+`task --list` muestra todos. `task demo` cubre infraestructura, importación, publicación ETL y dashboard; no el EDA.
 `task lint` / `task test`: infraestructura existente. `task python:lint` / `task python:test`:
 tooling, T01, fixtures del dashboard y pruebas unitarias ETL sin MySQL. Los comandos Docker
 de T05 son explícitos y separados (`task --dir etl --list`). `task eda:setup` prepara EDA (descarga paquetes);

@@ -24,8 +24,7 @@ Hoy funcionan ① y ②. El ETL (③) valida y publica, como entrega parcial. El
 —selector, generación y manifiesto— y comprueba los archivos antes de calcular; si todavía no hay ninguna
 generación, avisa de que no hay datos válidos y enseña datos de demostración. El recorrido completo con Olist
 real sobre Docker está verificado en Windows ([T09](docs/verification/T09.md)): las cifras y los gráficos
-cuadran con SQL, y la publicación del ETL se lanza a mano, porque Compose todavía no tiene un servicio para
-ella. En Mac queda pendiente ([#10](https://github.com/IA-P1-BCN/caro-dav-jc-prj-data-automation/issues/10)).
+cuadran con SQL. Desde entonces `task demo` también publica con el ETL y abre el dashboard. En Mac queda pendiente ([#10](https://github.com/IA-P1-BCN/caro-dav-jc-prj-data-automation/issues/10)).
 
 Las reglas de cada paso (columnas, claves, indicadores) están en la
 [especificación](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md).
@@ -34,7 +33,7 @@ Las reglas de cada paso (columnas, claves, indicadores) están en la
 Necesitas Docker con Compose v2 y [Task](https://taskfile.dev).
 
 ```bash
-task demo        # recorrido completo: .env, dataset, MySQL, importación y comprobaciones
+task demo        # recorrido completo: .env, dataset, MySQL, importación, comprobaciones, ETL y dashboard en http://127.0.0.1:8501
 task --list      # todos los comandos
 ```
 
