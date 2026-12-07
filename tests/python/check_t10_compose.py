@@ -67,8 +67,10 @@ def main():
     env.update({key: str(value) for key, value in private.items()})
     compose = ['docker', 'compose', '--env-file', str(env_file), '-p', project]
     def run(command, *, label, stdin=None, check=True, timeout=600):
+        # Pipes Python source and SQL carrying accents: the encoding is explicit because a
+        # non-UTF-8 host locale would otherwise make the container reject its own input.
         process = subprocess.run(command, input=stdin, env=env, cwd=ROOT, capture_output=True,
-                                 text=True, timeout=timeout)
+                                 text=True, encoding='utf-8', timeout=timeout)
         text = process.stdout + process.stderr
         for key in ('MYSQL_ROOT_PASSWORD', 'MYSQL_PASSWORD', 'MYSQL_ETL_PASSWORD'):
             text = text.replace(private[key], '[redacted]')
@@ -107,7 +109,8 @@ def main():
         task('env:check')
         configuration = subprocess.run([*compose, '--profile', 'etl', '--profile', 'dashboard',
                                        'config', '--format', 'json'], env=env, cwd=ROOT,
-                                      capture_output=True, text=True, check=True)
+                                      capture_output=True, text=True, encoding='utf-8',
+                                      check=True)
         services = json.loads(configuration.stdout)['services']
         assert 'MYSQL_ROOT_PASSWORD' not in services['publisher']['environment']
         assert services['publisher']['environment']['MYSQL_USER'] == private['MYSQL_ETL_USER']
