@@ -434,3 +434,70 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   ninguna de las siete de T01.
 - Respuesta punto por punto en `docs/verification/T08.md`. No se publican comentarios ni se
   cierra #8 sin autorización.
+
+## 2026-12-07 · T10: inicio desde main actualizado y revisión de dependencias
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. El usuario solicita comenzar
+  #10 tras hacer pull. Se actualiza main por avance directo a `126e9ca` y se crea worktree/rama
+  `test/10-mac-delivery-verification`, sin tocar las ramas de entregas previas. T06/T08 ya están
+  integradas; T09/Windows sigue abierta con Carolay. No se declara terminada la revisión de PR #21
+  iniciada previamente; se inspecciona el estado integrado y su revisión registrada en GitHub.
+- Preparación local Mac arm64/macOS 27.2.1, Python 3.12.11, Docker Engine 29.6.1, Compose 5.3.0,
+  Task 3.54.0. `.venv` propia desde el lock dev, pip check correcto, npm sin scripts de instalación.
+- Baseline: **240 tests correctos**, siete escenarios y tres controles T01 correctos, Ruff correcto,
+  cuatro cambios OpenSpec válidos; cuatro tests Node correctos, batch Windows omitido explícitamente,
+  npm audit sin avisos conocidos. CI main `47803301524` completa/correcta para `126e9ca`.
+  Son pruebas ficticias y CI de componentes; no recorrido real conjunto Olist/Compose.
+- Bloqueo verificado en lectura: Compose construye la imagen de diagnóstico T05 y no ejecuta
+  el publicador T06. No se cambia infraestructura de Juan Carlos desde esta issue sin acordar
+  propietario/alcance. Pendientes configuración final, salida/permisos, evidencia Windows,
+  contraste SQL de filtros, licencia en origen y explicación conjunta del equipo.
+- Procedimiento y matriz de aceptación inicial en `docs/verification/T10.md`, enlazado desde
+  README. Readiness Project incompleta y tarjeta #10 observada Todo; activación/excepción temporal
+  pendientes de acuerdo. Sin mutaciones del Project, servicios compartidos o recursos cloud.
+- No se copian originales/credenciales, no se arranca Compose y no se importan/publican datos.
+  Sin commit/push/PR, comentarios remotos o merge. Siguiente paso: acordar integración Compose
+  con Juan Carlos y coordinación de evidencia T09 antes de afirmar verificación global.
+
+## 2026-12-07 · T10: integración Compose acordada y recorrido real en Mac
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. El usuario comunica el acuerdo
+  con Juan Carlos para realizar nosotros la integración y autoriza implementarla. Alcance T10:
+  conectar bloques existentes, preparar cuenta/almacenamiento exclusivos, probar y documentar;
+  sin cambiar SQL productivo, esquemas, indicadores, dashboard o datos originales.
+- Compose ejecuta T06 con una cuenta SELECT-only separada. Root queda en servidor/provisión;
+  lector sin credenciales y salida `ro`. Se rechazan cuentas existentes con otros privilegios,
+  sin reset/reparación automática. Inicialización root solo de una raíz vacía, UID/GID 10001,
+  sin recursión ni permisos generales. Task construye base T05/publicador en orden; `task demo`
+  completa importación, comprobaciones, publicación y dashboard. Configuración de ejemplo se
+  rechaza antes de arrancar; entornos, puertos y directorios de revisión son aislables.
+- Baseline final: **244 tests Python**, **28 Bats**, Ruff, ShellCheck y **5 cambios OpenSpec**
+  correctos. Los cuatro tests nuevos de permisos no cambian ownership real del host; Bats
+  simula MySQL. La integración usa procesos/contenedores reales y comprueba los códigos precisos.
+- Primer arnés ficticio falló por no añadir al path el directorio que prepara Streamlit CLI:
+  se corrigió el arnés, no la aplicación, y se exige revisar excepciones antes de mover filtros.
+  La limpieza pasó también en el fallo. Repeticiones ficticias `2b79cf2760b54c03ac2cc6fa8cfee786`
+  y final con espacios `b47523eaa3e14813a375cb3f3169b08b` correctas. Negativo controlado explica
+  fallo T04 sin cambiar la generación anterior; DML del lector denegado 1142 y montaje ro EROFS 30.
+- Olist real con `task demo`: runs `cb1e10a8f154494c8b994dfd120952db` y final con rutas con espacios
+  `fcb1166dc7694b7d837dfc1a47311e89`, ambos correctos. Se importaron copias idénticas propias de
+  los nueve originales verificados; originales intactos. **96.478 pedidos / 110.197 artículos /
+  100.756 registros de pago**, **15.422.461,77 BRL en pagos**. Dos generaciones con iguales CSV,
+  reinicio conservado y recursos Docker exclusivos retirados. Evidencia por revisión/huellas en
+  `.artifacts/t10-compose/<id>/result.json` ignorado; no se publican credenciales, CSV ni informes.
+- Cinco indicadores de la interfaz coinciden con SQL independiente en población completa, SP,
+  enero 2017 y enero 2017/SP. Se ejecuta AppTest dentro del contenedor lector real y se generan
+  cuatro gráficos por selección. No equivale a inspección visual en navegador ni a contrastar
+  por separado todos sus puntos/categorías reales; ese pendiente se conserva explícito.
+- Guía única de uso actualizada, README/AGENTS enlazados y acuerdo físico sin estados obsoletos.
+  Procedimiento y valores observados: `docs/verification/T10.md`; oráculo SQL solo para pruebas,
+  sin sustituir el contrato T01. Nuevos comandos no despliegan ni publican recursos remotos.
+- Pendientes: revisión visual/gráficos, Windows T09 de Carolay, licencia contrastada en origen,
+  explicación conjunta y revisión/publicación autorizadas. CI main anterior no valida este diff.
+  Readiness Project incompleta y tarjeta Todo sin modificar. Sin commit, push, PR, comentarios,
+  cambios de secrets/settings o merge. No se cierra ni se marca Done #10.
+- Después de revisar resultados y límites, el usuario autoriza CP en la rama T10. Se prepara
+  publicación únicamente de código, fixtures de prueba y documentación; CSV originales/salida,
+  credenciales e informes permanecen ignorados. No existe PR T10 y no se autoriza abrirla con CP;
+  el push de esta rama por sí solo no activa el workflow actual. Revisión e integración quedan
+  pendientes, sin cerrar #10 ni cambiar tarjetas, configuraciones o secretos.

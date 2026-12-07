@@ -1,12 +1,12 @@
 # MySQL + import tools for the Olist pipeline (T03).
-# Service names mysql / etl / dashboard are provisional until T02 fixes them.
+# Integrated publication/reader wiring for T10, coordinated with Juan Carlos.
 # Starting services never imports or deletes data: import is the explicit `task db:import`.
 name: olist
 
 services:
   mysql:
     image: mysql:8.4.13            # LTS, pinned; multi-arch (Apple Silicon + x86_64)
-    env_file: .env
+    env_file: ${OLIST_ENV_FILE:-.env}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
@@ -16,6 +16,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./scripts/configure-etl-reader.sh:/opt/olist/configure-etl-reader.sh:ro
     healthcheck:
       # Authenticated query over TCP: `mysqladmin ping` reports healthy even with a wrong
       # password, and TCP stays closed during first-run init, so healthy = ready for the app user.
@@ -33,7 +34,7 @@ services:
       context: .
       dockerfile: scripts/fetch.Dockerfile
     volumes:
-      - ./data:/data
+      - ${OLIST_DATA_ROOT:-./data}:/data
       - ./scripts:/scripts:ro
     environment:
       DATA_ROOT: /data
@@ -43,36 +44,47 @@ services:
   importer:
     profiles: ["tools"]
     image: mysql:8.4.13
-    env_file: .env
+    env_file: ${OLIST_ENV_FILE:-.env}
     depends_on:
       mysql:
         condition: service_healthy
     volumes:
-      - ./data:/data:ro
+      - ${OLIST_DATA_ROOT:-./data}:/data:ro
       - ./db:/db:ro
       - ./scripts:/scripts:ro
       - ./queries:/queries:ro
     entrypoint: ["bash", "/scripts/import-olist.sh"]
 
-  # Placeholders: Dockerfiles and commands belong to T05 (etl) and T07 (dashboard).
+  # One-off publication; task etl:build first builds the locked T05 base locally.
   etl:
     profiles: ["etl"]
-    build: ./etl
-    env_file: .env
+    build:
+      context: .
+      dockerfile: etl/publication/Dockerfile
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-olist}
+      MYSQL_USER: ${MYSQL_ETL_USER:-olist_reader}
+      MYSQL_PASSWORD: ${MYSQL_ETL_PASSWORD:?Set MYSQL_ETL_PASSWORD in your private environment file}
+      ETL_TIMEOUT_SECONDS: ${ETL_TIMEOUT_SECONDS:-120}
+    command: ["--queries-dir", "/app/queries", "--output-dir", "/app/output"]
     depends_on:
       mysql:
         condition: service_healthy
     volumes:
-      - ./output:/app/output
+      - ${OLIST_OUTPUT_DIR:-./output}:/app/output
       - ./queries:/app/queries:ro
 
   dashboard:
     profiles: ["dashboard"]
     build: ./dashboard
+    environment:
+      DASHBOARD_DATA_DIR: /app/output
     ports:
       - "127.0.0.1:${DASHBOARD_HOST_PORT:-8501}:8501"
     volumes:
-      - ./output:/app/output:ro
+      - ${OLIST_OUTPUT_DIR:-./output}:/app/output:ro
 
 volumes:
   mysql_data:

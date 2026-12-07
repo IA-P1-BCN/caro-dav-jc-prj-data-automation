@@ -3,7 +3,8 @@
 version: '3'
 
 vars:
-  COMPOSE: docker compose
+  ENV_FILE: '{{.OLIST_ENV_FILE | default ".env"}}'
+  COMPOSE: 'docker compose --env-file {{shellQuote .ENV_FILE}}'
   SHELLCHECK_IMAGE: koalaman/shellcheck:v0.11.0
   BATS_IMAGE: bats/bats:1.14.0
   MODE: copy
@@ -17,15 +18,17 @@ tasks:
     silent: true
 
   demo:
-    desc: "Full run: .env (kept if present) → dataset → MySQL → import (skipped if done) → counts. Safe to repeat."
+    desc: "Local full run: configuration → verified data → import → checks → CSV publication → dashboard; keeps prior data"
     cmds:
       - task: env:copy
+      - task: env:check
       - task: data:fetch
       - task: db:up
       - '{{.COMPOSE}} --profile tools run --rm -e SKIP_IF_IMPORTED=1 importer'
       - task: db:counts
       - task: queries:check
-      # ETL (T05/T06) and dashboard (T07/T08) steps are added here when they land.
+      - task: etl:run
+      - task: dashboard:up
 
   # --- setup -------------------------------------------------------------
   setup:
@@ -41,10 +44,10 @@ tasks:
     desc: Copy .env.example to .env only if .env does not exist (never overwrites)
     vars:
       ENV_EXISTS:
-        sh: '[ -f .env ] && echo yes || true'
+        sh: '[ -f {{shellQuote .ENV_FILE}} ] && echo yes || true'
     cmds:
-      - '{{if .ENV_EXISTS}}echo ".env already exists, kept as is (task env:override replaces it)"{{else}}cp .env.example .env{{end}}'
-      - '{{if not .ENV_EXISTS}}echo "created .env from .env.example; edit the passwords"{{end}}'
+      - '{{if .ENV_EXISTS}}echo "private environment file exists; kept unchanged"{{else}}cp .env.example {{shellQuote .ENV_FILE}}{{end}}'
+      - '{{if not .ENV_EXISTS}}echo "environment file created; replace ALL example passwords before starting services"{{end}}'
 
   env:override:
     desc: Back up the current .env to .env.bak.<timestamp> and replace it with .env.example
@@ -52,10 +55,10 @@ tasks:
     vars:
       STAMP: '{{now | date "20060102-150405"}}'
       ENV_EXISTS:
-        sh: '[ -f .env ] && echo yes || true'
+        sh: '[ -f {{shellQuote .ENV_FILE}} ] && echo yes || true'
     cmds:
-      - '{{if .ENV_EXISTS}}cp .env .env.bak.{{.STAMP}}{{end}}'
-      - cp .env.example .env
+      - '{{if .ENV_EXISTS}}cp {{shellQuote .ENV_FILE}} {{shellQuote (printf "%s.bak.%s" .ENV_FILE .STAMP)}}{{end}}'
+      - cp .env.example {{shellQuote .ENV_FILE}}
       - 'echo "replaced .env{{if .ENV_EXISTS}} (backup: .env.bak.{{.STAMP}}){{end}}; edit the passwords"'
 
   # --- dataset -----------------------------------------------------------
@@ -128,6 +131,42 @@ tasks:
     cmds:
       - '{{.COMPOSE}} stop'
 
+  db:reader:
+    desc: "Create a dedicated SELECT-only ETL account; verify existing grants without changing them or resetting passwords"
+    cmds:
+      - '{{.COMPOSE}} exec -T mysql bash /opt/olist/configure-etl-reader.sh'
+
+  env:check:
+    desc: "Check private configuration in a disposable client container, without connecting to MySQL"
+    cmds:
+      - '{{.COMPOSE}} --profile tools run --rm --no-deps --entrypoint bash importer /scripts/configure-etl-reader.sh --check-only'
+
+  etl:build:
+    desc: "Build locked extraction base then publication image locally; no registry push"
+    cmds:
+      - docker build --tag olist-etl:t05-local etl
+      - '{{.COMPOSE}} --profile etl build etl'
+
+  output:prepare:
+    desc: "Initialize UID 10001 permissions ONLY on empty output; never recursively change existing data"
+    cmds:
+      - '{{.COMPOSE}} --profile etl run --rm --no-deps --user 0:0 --entrypoint python etl -B -m etl.publication.prepare_output /app/output'
+
+  etl:run:
+    desc: "Start MySQL without import, prepare reader/image/output, then publish one validated CSV generation"
+    cmds:
+      - task: env:check
+      - task: db:up
+      - task: db:reader
+      - task: etl:build
+      - task: output:prepare
+      - '{{.COMPOSE}} --profile etl run --rm --no-deps etl'
+
+  dashboard:up:
+    desc: "Build/start the local dashboard; reads published output only, no database credentials"
+    cmds:
+      - '{{.COMPOSE}} --profile dashboard up -d --build --wait dashboard'
+
   db:destroy:
     desc: "DESTRUCTIVE: remove containers AND the MySQL volume (all imported data)"
     prompt: "This DELETES the MySQL volume and every imported table. Continue?"
@@ -174,7 +213,7 @@ tasks:
   lint:
     desc: Run shellcheck on all shell scripts (Docker image, nothing to install)
     cmds:
-      - docker run --rm -v "{{.ROOT_DIR}}:/mnt" -w /mnt {{.SHELLCHECK_IMAGE}} -x scripts/lib.sh scripts/fetch-dataset.sh scripts/publish-dataset.sh scripts/import-olist.sh scripts/db-counts.sh scripts/queries.sh db/init/01-staging.sh
+      - docker run --rm -v "{{.ROOT_DIR}}:/mnt" -w /mnt {{.SHELLCHECK_IMAGE}} -x scripts/lib.sh scripts/fetch-dataset.sh scripts/publish-dataset.sh scripts/import-olist.sh scripts/db-counts.sh scripts/queries.sh scripts/configure-etl-reader.sh db/init/01-staging.sh
 
   test:
     desc: Run the bats tests (Docker image, no database or network needed)
