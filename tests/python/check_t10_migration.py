@@ -77,8 +77,10 @@ def main():
         ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         'prepare_output_sha256': hashlib.sha256((ROOT / 'etl/publication/prepare_output.py').read_bytes()).hexdigest()}
     def run(command, label, *, stdin=None, check=True):
-        result = subprocess.run(command, cwd=ROOT, input=stdin, text=True, capture_output=True, timeout=600)
-        (artifacts / f'{label}.log').write_text(result.stdout + result.stderr)
+        # Reads container output and writes evidence as UTF-8 regardless of the host locale.
+        result = subprocess.run(command, cwd=ROOT, input=stdin, text=True, encoding='utf-8',
+                                capture_output=True, timeout=600)
+        (artifacts / f'{label}.log').write_text(result.stdout + result.stderr, encoding='utf-8')
         if check and result.returncode:
             raise RuntimeError(f'{label} failed; inspect isolated migration evidence')
         return result
@@ -95,7 +97,7 @@ def main():
         report['volume_removed'] = removed.returncode == 0
         if not report['volume_removed']:
             report['status'] = 'cleanup_failed'
-        (artifacts / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
+        (artifacts / 'result.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
         print(f'T10 migration {report["status"]}; evidence: {artifacts.relative_to(ROOT) / "result.json"}')
         if report['status'] != 'passed':
             raise RuntimeError('Migration verification incomplete; inspect evidence')
