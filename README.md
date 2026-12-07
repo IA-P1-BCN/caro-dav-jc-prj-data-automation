@@ -54,6 +54,31 @@ Cifras del dataset `data-v1`, verificadas en [T04](docs/verification/T04.md) y
 [T10](docs/verification/T10.md). Cada idea está explicada con diagramas en
 [Cómo funciona](docs/como-funciona.md).
 
+## Grano e indicadores
+
+**Grano** = qué representa una fila. Los tres CSV tienen un grano distinto y una clave que no se
+repite; por eso artículos y pagos **nunca se unen entre sí** sin agregar antes.
+
+| CSV | Una fila por | Clave | Filas |
+|---|---|---|---:|
+| `pedidos.csv` | pedido entregado | `order_id` | 96.478 |
+| `articulos.csv` | artículo de un pedido | `order_id` + `order_item_id` | 110.197 |
+| `pagos.csv` | pago de un pedido | `order_id` + `payment_sequential` | 100.756 |
+
+**Los 5 indicadores** del dashboard, con todos los pedidos entregados. La definición exacta de
+cada uno está en la [especificación T01](openspec/changes/define-initial-data-contract/specs/olist-data/spec.md#requirement-kpi-definitions); aquí va la idea:
+
+| Indicador | Qué mide, en palabras sencillas | Cifra |
+|---|---|---:|
+| Pedidos entregados | Pedidos distintos de la selección | 96.478 |
+| Clientes compradores | Personas distintas que compraron | 93.358 |
+| Clientes con compra repetida | Qué parte de esas personas compró dos veces o más | 3,00 % |
+| Importe registrado en pagos | Suma de los pagos registrados de esos pedidos | 15.422.461,77 BRL |
+| Entregas con retraso | Qué parte de los pedidos con fechas válidas llegó después del día estimado | 6,77 % |
+
+Filas: [T04](docs/verification/T04.md); indicadores: [T10](docs/verification/T10.md) y
+[T09](docs/verification/T09.md), contrastados con SQL independiente.
+
 Los cuatro bloques están implementados. T10 conecta Compose al publicador validado y al lector real;
 su verificación integrada y las limitaciones vigentes están en [T10](docs/verification/T10.md).
 En Compose el dashboard exige datos publicados: no sustituye una salida ausente por demostraciones.
