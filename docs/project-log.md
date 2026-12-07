@@ -614,3 +614,12 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   autoriza CP de la corrección en la misma rama; no incluye comentarios, solicitud de revisión,
   cambio de tarjetas o merge. Pendientes: observar CI del nuevo SHA, revisión de compañeros,
   Windows actual y explicación conjunta del equipo.
+
+## 2026-12-07 · Guía «Cómo funciona» para alumnos
+- Nueva guía `docs/como-funciona.md`: explica por dentro las cuatro etapas con diagramas Mermaid
+  y cifras reales de `data-v1`, cada una con su fuente en las verificaciones.
+- Se centra en lo que merece la pena aprender: origen reproducible, regla de grano (pedido
+  ficticio `o1`: 33,00 frente a 66,00 BRL), bloqueos frente a avisos, conciliación, publicación
+  todo o nada, dinero exacto, filtros y mínimo privilegio.
+- Es explicativa: no copia fórmulas ni reglas de T01, las enlaza. El `README.md` sigue mínimo,
+  como pide `AGENTS.md`; solo gana un enlace a la guía.

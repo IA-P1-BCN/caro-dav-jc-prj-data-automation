@@ -3,6 +3,10 @@
 Proyecto educativo que convierte los datos de ventas de [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 en un dashboard, de forma automática y reproducible.
 
+> 📘 **¿Quieres entender cómo funciona por dentro?** Lee la guía
+> [**Cómo funciona este proyecto**](docs/como-funciona.md): diagramas de cada etapa, la regla de
+> grano, la publicación «todo o nada» y los errores típicos que evita.
+
 ## Qué hace, paso a paso
 
 ```mermaid
