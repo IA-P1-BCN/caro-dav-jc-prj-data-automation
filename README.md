@@ -11,18 +11,48 @@ en un dashboard, de forma automática y reproducible.
 
 ```mermaid
 flowchart LR
-    A["📦 Dataset Olist<br/>9 CSV originales"] -->|"① descarga<br/>verificada"| B[("🐬 MySQL<br/>9 tablas")]
-    B -->|"② 3 consultas<br/>SQL"| C["🐍 ETL Python"]
-    C -->|"③ valida y<br/>publica"| D["📄 pedidos.csv<br/>articulos.csv<br/>pagos.csv"]
-    D -->|"④ lee"| E["📊 Dashboard<br/>Streamlit"]
+    subgraph S1["① ORIGEN"]
+        direction TB
+        A["📦 9 CSV Olist<br/>release data-v1"] --> A2{"🔐 huella<br/>SHA-256"}
+        A2 -->|ok| B[("🐬 MySQL<br/>9 tablas")]
+        A2 -.->|falla| X1["❌ no se carga"]
+    end
+    subgraph S2["② CONSULTAS"]
+        direction TB
+        Q["🔎 3 consultas SQL<br/>solo entregados"] --> Q2{"⚖️ bloqueos 0<br/>diferencia 0,00"}
+        Q2 -->|ok| Q3["✔️ listas<br/>para el ETL"]
+        Q2 -.->|falla| X2["❌ se para"]
+    end
+    subgraph S3["③ ETL"]
+        direction TB
+        E["🐍 foto fija<br/>solo SELECT"] --> E2{"✅ valida<br/>los 3 CSV"}
+        E2 -->|ok| G["📄 generación<br/>nueva + manifiesto"]
+        E2 -.->|falla| X3["❌ no publica<br/>sigue la anterior"]
+    end
+    subgraph S4["④ DASHBOARD"]
+        direction TB
+        D["📊 Streamlit<br/>solo lectura"] --> K["5 indicadores<br/>4 gráficos<br/>2 filtros"]
+    end
+    S1 ==> S2 ==> S3 ==> S4
+    classDef stop fill:#fde2e2,stroke:#c0392b,color:#7b241c
+    classDef gate fill:#fff4d6,stroke:#b7950b
+    class X1,X2,X3 stop
+    class A2,Q2,E2 gate
 ```
 
-| Paso | Qué pasa | Por qué importa |
-|---|---|---|
-| **① Origen** | Se descargan los 9 CSV de Olist desde una release de este repo, se comprueba su huella SHA-256 y se importan tal cual en MySQL. | Todos trabajamos con los mismos datos, sin tocarlos. |
-| **② Consultas** | Tres consultas sacan solo los pedidos **entregados**: una fila por pedido, otra por artículo y otra por pago. | Cada importe se cuenta una vez: artículos y pagos nunca se mezclan. |
-| **③ ETL** | Python ejecuta las consultas, valida claves, nulos e importes y publica los tres CSV juntos. | Si algo no cuadra con el origen, no se publica nada. |
-| **④ Dashboard** | Streamlit lee la generación de CSV que el ETL tenga activada y muestra 5 indicadores y 4 gráficos, con filtros por fecha y estado del cliente. | Responde preguntas de negocio sin tocar la base de datos. |
+Todo el recorrido se lanza con **`task demo`**. Cada etapa tiene una comprobación: si falla, el
+proceso **se para** en ese punto y no se publica nada a medias.
+
+| Etapa | Entra → Sale | Qué se comprueba | 🎓 Lo que debes aprender |
+|---|---|---|---|
+| **① Origen**<br/>`task data:fetch`<br/>`task db:import`<br/>T03 | 9 CSV de la release `data-v1` → **9 tablas** en MySQL (99.441 pedidos) | La huella SHA-256 de cada CSV. Con `task demo`, si las 9 tablas ya están, la importación se salta; si están a medias, se niega | **Reproducibilidad:** todos usan exactamente los mismos datos, y nada se borra ni se mezcla |
+| **② Consultas**<br/>`task queries:check`<br/>T04 | 9 tablas → 3 consultas con **solo los pedidos entregados**: 96.478 pedidos, 110.197 artículos, 100.756 pagos | **Bloqueos** (claves repetidas, huérfanos…) deben dar 0. **Conciliación:** los totales coinciden con el origen, diferencia 0,00 BRL | **Grano:** una fila por pedido, por artículo o por pago. Unir artículos con pagos duplica importes (33 BRL → 66 BRL) |
+| **③ ETL**<br/>`task etl:publish`<br/>T05–T06 | Consultas → una **generación**: `pedidos.csv`, `articulos.csv` y `pagos.csv` + manifiesto con huellas y totales | Lee en una **foto fija** (una transacción) con una cuenta que solo puede hacer `SELECT`. Valida tipos, claves y totales antes de activar | **Todo o nada:** la generación nueva se activa de una vez; si algo falla, sigue la anterior. El dinero va en `Decimal`, nunca en `float` |
+| **④ Dashboard**<br/>`task dashboard:up`<br/>T07–T08 | Generación activa → **5 indicadores, 4 gráficos y 2 filtros** en <http://127.0.0.1:8501> | Antes de calcular, comprueba las huellas y los totales del manifiesto. No se conecta a MySQL | **Mínimo privilegio y honestidad:** sin credenciales, solo lectura; «Sin datos» en vez de un 0 % inventado |
+
+Cifras del dataset `data-v1`, verificadas en [T04](docs/verification/T04.md) y
+[T10](docs/verification/T10.md). Cada idea está explicada con diagramas en
+[Cómo funciona](docs/como-funciona.md).
 
 Los cuatro bloques están implementados. T10 conecta Compose al publicador validado y al lector real;
 su verificación integrada y las limitaciones vigentes están en [T10](docs/verification/T10.md).
