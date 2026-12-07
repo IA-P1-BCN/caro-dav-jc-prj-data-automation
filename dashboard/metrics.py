@@ -24,10 +24,19 @@ import pandas as pd
 from config import (ETIQUETA_SIN_CATEGORIA, GRUPO_REPITEN,
                     GRUPO_UNA_COMPRA)
 
-# Límites del filtro de fechas: ambos inclusive.
-# PROVISIONAL: T01 (#1) menciona "tratamiento de límites de fechas" como
-# decisión pendiente. Si se acuerda otra cosa, se cambia aquí.
+# Límites del filtro de fechas: ambos inclusive, como fija el contrato —
+# «desde las 00:00:00 del inicio hasta antes de las 00:00:00 del día posterior
+# al fin».
 LIMITES_INCLUSIVOS = True
+
+
+class PeriodoInvalido(ValueError):
+    """El periodo pedido no se puede calcular sin ambigüedad.
+
+    El contrato: «Inicio posterior a fin SHALL mostrar error comprensible, sin
+    ejecutar un cálculo ambiguo». Devolver cero pedidos no serviría: se leería
+    como «no hay pedidos en esas fechas», que es una afirmación distinta.
+    """
 
 
 def suma_exacta(valores) -> Decimal:
@@ -79,7 +88,18 @@ def filtrar_pedidos(pedidos: pd.DataFrame, desde=None, hasta=None,
     (el usuario ha quitado todos): la lista vacía devuelve cero pedidos. Un
     filtro vacío que enseñase todos los datos mostraría cifras que nadie ha
     pedido, y el usuario no tendría forma de notarlo.
+
+    Un inicio posterior al fin lanza `PeriodoInvalido`.
     """
+    if desde is not None and hasta is not None:
+        if pd.Timestamp(desde).normalize() > pd.Timestamp(hasta).normalize():
+            raise PeriodoInvalido(
+                "El inicio del periodo ({}) es posterior al fin ({}). "
+                "Ningún pedido puede cumplir las dos condiciones a la vez, "
+                "así que no se calcula nada.".format(
+                    pd.Timestamp(desde).strftime("%d/%m/%Y"),
+                    pd.Timestamp(hasta).strftime("%d/%m/%Y")))
+
     seleccion = pedidos
 
     if desde is not None:
@@ -229,9 +249,25 @@ def pagos_por_estado(pedidos_sel: pd.DataFrame,
     Se une pagos con pedidos por `pedido`. `pedidos_sel` tiene una fila por
     pedido, así que la unión no multiplica filas de pago: `validate="m:1"`
     lo deja comprobado por pandas en cada ejecución.
+
+    Devuelve cinco columnas, no dos: el contrato pide «señalar estados con
+    cobertura incompleta», y para eso hace falta saber cuántos pedidos tiene
+    el estado y cuántos de ellos traen registro de pago.
+
+      - `estado_cliente`  código de dos letras, tal como está en el CSV
+      - `importe`         suma de los pagos conocidos de ese estado
+      - `pedidos`         pedidos del estado en la selección
+      - `pedidos_con_pago`  cuántos de ellos tienen algún registro de pago
+      - `parcial`         True si el importe no cubre todos sus pedidos
+
+    Un estado **sin ningún** registro de pago no sale en esta tabla: su
+    importe no es cero, es desconocido, y una barra a cero lo afirmaría. Esos
+    estados los devuelve `estados_sin_importe`.
     """
-    if pagos_sel.empty:
-        return pd.DataFrame({"estado_cliente": [], "importe": []})
+    vacio = pd.DataFrame({"estado_cliente": [], "importe": [], "pedidos": [],
+                          "pedidos_con_pago": [], "parcial": []})
+    if pagos_sel.empty or pedidos_sel.empty:
+        return vacio
 
     estados = pedidos_sel[["pedido", "estado_cliente"]]
     # `validate="m:1"` vigila que la unión no multiplique filas. Con una
@@ -243,28 +279,103 @@ def pagos_por_estado(pedidos_sel: pd.DataFrame,
     agregado = (unido.groupby("estado_cliente", dropna=False)["importe"]
                 .apply(lambda serie: float(suma_exacta(serie)))
                 .reset_index())
+
+    cobertura = _cobertura_por_estado(pedidos_sel, pagos_sel)
+    agregado = agregado.merge(cobertura, on="estado_cliente", how="left",
+                              validate="1:1")
+    agregado["parcial"] = agregado["pedidos_con_pago"] < agregado["pedidos"]
     return (agregado.sort_values(["importe", "estado_cliente"],
                                  ascending=[False, True])
             .reset_index(drop=True))
 
 
-def pedidos_por_mes(pedidos_sel: pd.DataFrame) -> pd.DataFrame:
+def _cobertura_por_estado(pedidos_sel: pd.DataFrame,
+                          pagos_sel: pd.DataFrame) -> pd.DataFrame:
+    """Pedidos y pedidos con registro de pago, por estado del cliente."""
+    con_pago = set(pagos_sel["pedido"])
+    datos = pedidos_sel[["pedido", "estado_cliente"]].copy()
+    datos["tiene_pago"] = datos["pedido"].isin(con_pago)
+    agregado = (datos.groupby("estado_cliente", dropna=False)
+                .agg(pedidos=("pedido", "nunique"),
+                     pedidos_con_pago=("tiene_pago", "sum"))
+                .reset_index())
+    agregado["pedidos_con_pago"] = agregado["pedidos_con_pago"].astype(int)
+    return agregado
+
+
+def estados_sin_importe(pedidos_sel: pd.DataFrame,
+                        pagos_sel: pd.DataFrame) -> list[str]:
+    """Estados con pedidos en la selección y ningún registro de pago.
+
+    Su importe es «No disponible», no cero. Se devuelven aparte para poder
+    nombrarlos junto al gráfico: si no se dijeran, el mapa de barras daría a
+    entender que en esos estados no se pagó nada.
+    """
+    if pedidos_sel.empty:
+        return []
+    cobertura = _cobertura_por_estado(pedidos_sel, pagos_sel)
+    sin_pago = cobertura[cobertura["pedidos_con_pago"] == 0]
+    return sorted(str(codigo) for codigo in sin_pago["estado_cliente"])
+
+
+def pedidos_por_mes(pedidos_sel: pd.DataFrame, desde=None, hasta=None,
+                    datos_desde=None, datos_hasta=None) -> pd.DataFrame:
     """Gráfico 3, eje tiempo. Pedidos por mes de compra.
 
     Los meses sin pedidos aparecen con 0. Si se omitieran, la línea uniría
     dos meses distantes y daría a entender una continuidad que no existe.
+
+    Un mes **parcial** es un mes que la selección no cubre entero: porque el
+    periodo elegido empieza o acaba a mitad de mes, o porque los propios datos
+    empiezan o acaban ahí. El contrato pide identificarlos, y con razón: en
+    Olist el último mes de la salida está a medias, y su caída en la línea
+    parece un desplome de las ventas cuando solo es que faltan días.
+
+    `desde`/`hasta` son el periodo elegido y `datos_desde`/`datos_hasta` el
+    tramo que cubre la generación. La ventana efectiva es la intersección de
+    los dos; lo que no se pase se deduce de la propia selección.
+
+    Devuelve cuatro columnas: `mes`, `pedidos`, `dias_cubiertos` y `parcial`.
     """
     if pedidos_sel.empty:
-        return pd.DataFrame({"mes": [], "pedidos": []})
+        return pd.DataFrame({"mes": [], "pedidos": [], "dias_cubiertos": [],
+                             "parcial": []})
+
+    dias_compra = pedidos_sel["fecha_compra"].dt.normalize()
+    inicio = max(_dias(desde, datos_desde) or [dias_compra.min()])
+    fin = min(_dias(hasta, datos_hasta) or [dias_compra.max()])
+    # Una ventana imposible no debería llegar hasta aquí —`filtrar_pedidos` ya
+    # rechaza inicio posterior a fin—, pero si llegara, los meses se calculan
+    # con los pedidos que hay en vez de con un rango al revés.
+    if inicio > fin:
+        inicio, fin = dias_compra.min(), dias_compra.max()
 
     meses = pedidos_sel["fecha_compra"].dt.to_period("M")
     conteo = pedidos_sel.groupby(meses)["pedido"].nunique()
-    completo = pd.period_range(meses.min(), meses.max(), freq="M")
+    completo = pd.period_range(min(meses.min(), inicio.to_period("M")),
+                               max(meses.max(), fin.to_period("M")), freq="M")
     conteo = conteo.reindex(completo, fill_value=0)
+
+    cubiertos, parciales = [], []
+    for mes in completo:
+        primero, ultimo = mes.start_time.normalize(), mes.end_time.normalize()
+        dias = (min(ultimo, fin) - max(primero, inicio)).days + 1
+        dias = max(dias, 0)
+        cubiertos.append(dias)
+        parciales.append(dias < mes.days_in_month)
+
     return pd.DataFrame({
         "mes": conteo.index.to_timestamp(),
         "pedidos": conteo.to_numpy(dtype=int),
+        "dias_cubiertos": cubiertos,
+        "parcial": parciales,
     })
+
+
+def _dias(*valores) -> list:
+    """Los valores que no son nulos, como días naturales (Timestamp)."""
+    return [pd.Timestamp(valor).normalize() for valor in valores
+            if valor is not None]
 
 
 def importe_productos_por(articulos_sel: pd.DataFrame,

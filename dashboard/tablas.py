@@ -1,8 +1,20 @@
-"""Lectura y comprobación de los tres CSV - issue #7 (T07).
+"""Lectura y comprobación de una generación de CSV - issues #7 y #8 (T07/T08).
 
 Solo pandas. Sin Streamlit a propósito: así los tests de `metrics.py` se
 ejecutan sin instalar la interfaz, y la lectura se puede probar por separado
-de la caché y del manifiesto, que viven en `data_loader.py`.
+de la caché, que vive en `data_loader.py`.
+
+Lo que añade T08 es leer la publicación **real** de T06 (#6) en vez de tres
+CSV sueltos, siguiendo el acuerdo de `docs/development.md#publicacion-csv`:
+
+  1. `actual.json` se lee **una sola vez** por carga. Lo que dice se fija ahí:
+     si el ETL activa otra generación mientras se está leyendo, esta carga
+     termina con la que eligió al principio.
+  2. Los tres CSV se leen de `generaciones/<id>/`, la carpeta que nombra el
+     selector. No se buscan CSV sueltos como sustituto silencioso.
+  3. El manifiesto de esa misma carpeta dice cuántas filas y qué hash tiene
+     cada archivo. Se comprueban antes de calcular nada: eso es lo que impide
+     mostrar una generación a medio escribir o una mezcla de dos.
 """
 
 from __future__ import annotations
@@ -11,11 +23,16 @@ import hashlib
 import json
 import os
 import re
+from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
 
 import config
+# La suma en céntimos vive en `metrics`, que solo depende de `config`. Se
+# reutiliza para no tener dos implementaciones de la misma regla de dinero.
+from metrics import suma_exacta
 
 
 class SalidaNoDisponible(Exception):
@@ -144,25 +161,10 @@ def salida_iniciada(directorio: Path) -> bool:
                for nombre in config.ARCHIVOS.values())
 
 
-def directorio_datos() -> tuple[Path, bool]:
-    """Decide qué carpeta leer. Devuelve (directorio, es_demo).
-
-    Orden: la variable de entorno manda; si no está, la salida real del ETL;
-    y si no hay nada, las fixtures en modo demostración.
-
-    Una salida **a medias** no se trata como «no hay salida». Si existe
-    alguno de los tres archivos es que alguien ejecutó el ETL, y entonces el
-    dashboard tiene que decir que está incompleta en vez de pasar a la
-    demostración sin avisar: quien la viera creería que esos son sus datos.
-    """
-    ruta_configurada = os.environ.get(config.VARIABLE_ENTORNO_DATOS)
-    if ruta_configurada:
-        return Path(ruta_configurada), False
-    if salida_completa(config.DIRECTORIO_SALIDA):
-        return config.DIRECTORIO_SALIDA, False
-    if salida_iniciada(config.DIRECTORIO_SALIDA):
-        return config.DIRECTORIO_SALIDA, False
-    return config.DIRECTORIO_FIXTURES, True
+def raiz_de_publicacion() -> Path:
+    """Carpeta raíz donde el ETL publica. La variable de entorno manda."""
+    configurada = os.environ.get(config.VARIABLE_ENTORNO_DATOS)
+    return Path(configurada) if configurada else config.DIRECTORIO_SALIDA
 
 
 def leer_tabla(directorio: Path, clave: str) -> pd.DataFrame:
@@ -271,18 +273,40 @@ def revisar_salida(tablas: dict[str, pd.DataFrame]) -> tuple[dict, dict]:
     return bloqueos, avisos
 
 
+
 # ---------------------------------------------------------------------------
-# Identidad de la generación: de aquí salen la caché y la fecha de los datos
+# La generación: selector, manifiesto e integridad (protocolo de T06)
 # ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Origen:
+    """De dónde salen las cifras de esta carga, ya elegido y fijado.
+
+    `identidad` es lo que distingue una generación de otra para la caché:
+    mientras no cambie, Streamlit sirve las mismas tablas sin releer.
+    """
+
+    directorio: Path
+    identidad: str
+    modo: str                      # "generacion", "sueltos" o "demo"
+    raiz: Path
+    generacion: str | None = None
+    manifiesto: dict = field(default_factory=dict)
+    # Lo que la pantalla tiene que decir sobre este origen. Vacío cuando se
+    # está leyendo una generación publicada: ahí no hay nada que advertir.
+    aviso: str = ""
+
+    @property
+    def es_demo(self) -> bool:
+        return self.modo == "demo"
+
+    @property
+    def es_publicada(self) -> bool:
+        return self.modo == "generacion"
+
 
 def leer_manifiesto(directorio: Path) -> dict | None:
-    """Lee el archivo que marca una generación completa, si existe.
-
-    PROVISIONAL. T06 dice «por ejemplo generación identificada con
-    manifiesto/puntero activado al final, coordinada con T07/T08»: ni el
-    mecanismo ni los campos están acordados. Esta función supone un JSON con
-    `id_ejecucion`, `fecha` y `advertencias`. Es una propuesta.
-    """
+    """Lee el manifiesto de una generación, si existe y es un objeto JSON."""
     ruta = Path(directorio) / config.ARCHIVO_MANIFIESTO
     if not ruta.is_file():
         return None
@@ -291,6 +315,67 @@ def leer_manifiesto(directorio: Path) -> dict | None:
     except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         return None
     return contenido if isinstance(contenido, dict) else None
+
+
+def sin_generacion_valida(raiz: Path) -> str:
+    """El mensaje de que todavía no hay ninguna generación que mostrar.
+
+    El literal «No hay datos válidos disponibles» es el acordado con T06. Se
+    usa en los dos sitios donde hace falta: cuando no se puede mostrar nada, y
+    en el aviso de los datos de demostración, para que quien mire sepa que lo
+    que ve no viene del ETL.
+    """
+    raiz = Path(raiz)
+    preparadas = raiz / config.DIRECTORIO_GENERACIONES
+    detalle = ""
+    if preparadas.is_dir() and any(preparadas.iterdir()):
+        detalle = (" Hay carpetas en `{}`, pero ninguna está activada: una "
+                   "generación preparada no es una salida válida, porque el "
+                   "ETL activa el selector solo cuando ha validado las tres."
+                   .format(preparadas.as_posix()))
+    return ("No hay datos válidos disponibles. Falta el selector `{}` en "
+            "`{}`, así que el ETL (issue #6) todavía no ha activado ninguna "
+            "generación.{}".format(config.ARCHIVO_SELECTOR, raiz.as_posix(),
+                                   detalle))
+
+
+def leer_selector(raiz: Path) -> str:
+    """Devuelve el identificador de la generación activa. Se lee una vez.
+
+    Tres situaciones distintas, con tres mensajes distintos:
+
+      - no hay selector: todavía no hay ninguna generación válida;
+      - el selector no se puede leer o no dice lo acordado: es un error, y se
+        informa sin buscar CSV sueltos por su cuenta;
+      - el selector está bien: devuelve el identificador.
+
+    El identificador se comprueba contra el mismo patrón que acepta el
+    publicador. No es una formalidad: sin esa comprobación un selector con
+    `../..` leería archivos de fuera de la carpeta de publicación.
+    """
+    raiz = Path(raiz)
+    ruta = raiz / config.ARCHIVO_SELECTOR
+    if not ruta.is_file():
+        raise SalidaNoDisponible(sin_generacion_valida(raiz))
+    try:
+        contenido = json.loads(ruta.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError) as error:
+        raise SalidaInvalida(
+            "El selector `{}` no se puede leer: {}.\n\nNo se muestran cifras "
+            "y no se buscan CSV sueltos como sustituto: eso podría mezclar dos "
+            "ejecuciones.".format(config.ARCHIVO_SELECTOR, error)) from error
+
+    identificador = contenido.get("generacion") if isinstance(contenido, dict) \
+        else None
+    if (not isinstance(identificador, str)
+            or re.fullmatch(config.PATRON_GENERACION, identificador) is None):
+        raise SalidaInvalida(
+            "El selector `{}` no nombra una generación válida.\n\nTiene que "
+            "ser un objeto JSON con la clave `generacion` y el nombre de una "
+            "carpeta de `{}/`: minúsculas, números, guion o guion bajo. No "
+            "admite rutas.".format(config.ARCHIVO_SELECTOR,
+                                   config.DIRECTORIO_GENERACIONES))
+    return identificador
 
 
 def _hash_de(ruta: Path) -> str:
@@ -302,36 +387,237 @@ def _hash_de(ruta: Path) -> str:
     return digest.hexdigest()
 
 
-def identidad_salida(directorio: Path) -> str:
-    """Huella de la generación actual. Si cambia, hay que releer.
+def huella_contenido(directorio: Path) -> str:
+    """Huella de tres CSV sueltos, por su contenido. Vacía si falta alguno.
 
-    Con manifiesto, es su id de ejecución. Sin manifiesto, el hash del
-    contenido de los tres CSV.
+    Solo se usa para las fixtures y para una carpeta de CSV sueltos, donde no
+    hay manifiesto que identifique la generación. Una generación publicada se
+    identifica por su nombre, que el publicador no reutiliza.
 
     Antes se usaban el tamaño y la fecha de modificación, y eso dejaba un
     hueco que señaló David: cambiar `100.00` por `101.00` no altera el tamaño,
     y si la reescritura cae en el mismo segundo tampoco la fecha, así que la
     huella no cambiaba y la caché seguía sirviendo la cifra vieja. El hash no
     tiene ese hueco.
-
-    Cuesta leer los tres archivos enteros en cada interacción, que con la
-    salida real de Olist son unos 25 MB. Es una razón más para que T06
-    publique un manifiesto: con él, esta rama ni se ejecuta.
-
-    Devuelve cadena vacía si falta algún archivo.
     """
     carpeta = Path(directorio)
-    manifiesto = leer_manifiesto(carpeta)
-    if manifiesto and manifiesto.get("id_ejecucion"):
-        return "manifiesto:{}".format(manifiesto["id_ejecucion"])
-
     partes = []
     for nombre in config.ARCHIVOS.values():
         ruta = carpeta / nombre
         if not ruta.is_file():
             return ""
         partes.append(_hash_de(ruta)[:16])
-    return "hash:" + "|".join(partes)
+    return "|".join(partes)
+
+
+def comprobar_manifiesto(manifiesto: dict | None, identificador: str,
+                         directorio: Path) -> dict:
+    """Comprueba que el manifiesto describe **esta** generación.
+
+    Es la parte barata: identidad, versión y nombres de archivo. Los hashes se
+    comprueban en `comprobar_archivos`, que sí cuesta leer los CSV enteros.
+    """
+    if manifiesto is None:
+        raise SalidaInvalida(
+            "La generación `{}` no tiene un `{}` legible.\n\nSin manifiesto no "
+            "se puede saber si la carpeta está completa ni de qué ejecución "
+            "viene, así que no se muestran cifras."
+            .format(identificador, config.ARCHIVO_MANIFIESTO))
+
+    version = manifiesto.get("version")
+    if version != config.VERSION_MANIFIESTO:
+        raise SalidaInvalida(
+            "El manifiesto de `{}` dice versión {!r} y este lector entiende la "
+            "{}.\n\nNo se interpretan campos de otra versión: podrían "
+            "significar otra cosa. Hay que coordinarlo con T06 (issue #6)."
+            .format(identificador, version, config.VERSION_MANIFIESTO))
+
+    if manifiesto.get("id_ejecucion") != identificador:
+        raise SalidaInvalida(
+            "El manifiesto de la carpeta `{}` dice que es la ejecución {!r}.\n\n"
+            "No coinciden, así que no se sabe qué generación se está leyendo."
+            .format(identificador, manifiesto.get("id_ejecucion")))
+
+    archivos = manifiesto.get("archivos")
+    esperados = set(config.ARCHIVOS.values())
+    if not isinstance(archivos, dict) or set(archivos) != esperados:
+        raise SalidaInvalida(
+            "El manifiesto de `{}` no describe los tres archivos del contrato "
+            "({}).\n\nUna generación son las tres salidas de una misma "
+            "ejecución; con dos no se muestran cifras."
+            .format(identificador, ", ".join(sorted(esperados))))
+
+    # Ordenados: el mensaje tiene que salir igual en cada ejecución.
+    faltan = [nombre for nombre in sorted(esperados)
+              if not (Path(directorio) / nombre).is_file()]
+    if faltan:
+        raise SalidaInvalida(
+            "La generación `{}` no tiene {}.\n\nPuede ser una carpeta a medio "
+            "escribir. El dashboard no lee una generación incompleta, porque "
+            "mezclaría dos ejecuciones."
+            .format(identificador, ", ".join(faltan)))
+    return manifiesto
+
+
+def comprobar_archivos(directorio: Path, manifiesto: dict) -> None:
+    """Compara cada CSV con el hash y el tamaño que registró el manifiesto.
+
+    Esto es lo que impide leer una mezcla. El publicador escribe el manifiesto
+    cuando ya ha validado los tres archivos; si lo que hay en disco no da el
+    mismo hash, lo que se está leyendo no es lo que se validó —una carpeta a
+    medias, una copia interrumpida, un archivo tocado a mano— y las cifras no
+    representarían ninguna ejecución.
+    """
+    carpeta = Path(directorio)
+    for nombre in sorted(config.ARCHIVOS.values()):
+        evidencia = manifiesto["archivos"][nombre]
+        ruta = carpeta / nombre
+        if not isinstance(evidencia, dict):
+            raise SalidaInvalida(
+                "El manifiesto no describe `{}` de la forma acordada."
+                .format(nombre))
+        esperado = evidencia.get("sha256")
+        medido = _hash_de(ruta)
+        if esperado != medido:
+            raise SalidaInvalida(
+                "`{}` no coincide con el manifiesto de su generación.\n\n"
+                "Esperado `{}…`, leído `{}…`. Lo que hay en disco no es lo que "
+                "el ETL validó: puede ser una generación a medio escribir o un "
+                "archivo modificado después. No se muestran cifras."
+                .format(nombre, str(esperado)[:12], medido[:12]))
+        tamano = evidencia.get("bytes")
+        if isinstance(tamano, int) and ruta.stat().st_size != tamano:
+            raise SalidaInvalida(
+                "`{}` mide {} bytes y el manifiesto dice {}."
+                .format(nombre, ruta.stat().st_size, tamano))
+
+
+def conciliar_con_manifiesto(tablas: dict[str, pd.DataFrame],
+                             manifiesto: dict) -> dict:
+    """Compara filas e importes leídos con los que el manifiesto registró.
+
+    El hash ya garantiza que el archivo es el que se validó. Esto comprueba lo
+    otro: que **leerlo** no cambia las cifras. Si el dashboard se dejara filas
+    por el camino o interpretara mal un importe, el hash seguiría coincidiendo
+    y el error pasaría callado. Aquí se ve.
+
+    Los importes del manifiesto ya vienen conciliados por T06 contra consultas
+    independientes del origen, así que cuadrar con ellos es cuadrar con MySQL
+    para la selección completa.
+
+    Devuelve un diccionario de bloqueos, vacío si todo cuadra.
+    """
+    bloqueos: dict[str, int] = {}
+
+    for clave, nombre in config.ARCHIVOS.items():
+        esperadas = manifiesto.get("archivos", {}).get(nombre, {}).get("filas")
+        if isinstance(esperadas, int) and len(tablas[clave]) != esperadas:
+            bloqueos["filas_distintas_" + clave] = abs(
+                len(tablas[clave]) - esperadas)
+
+    totales = manifiesto.get("totales_brl")
+    if isinstance(totales, dict):
+        for campo, (clave, columna) in config.TOTALES_MANIFIESTO.items():
+            if campo not in totales:
+                continue
+            registrado = totales[campo]
+            tabla = tablas[clave]
+            # `None` significa tabla vacía: no hay importes que sumar.
+            if registrado is None:
+                if not tabla.empty:
+                    bloqueos["importe_distinto_" + campo] = len(tabla)
+                continue
+            try:
+                esperado = Decimal(str(registrado))
+            except ArithmeticError:
+                bloqueos["importe_ilegible_" + campo] = 1
+                continue
+            leido = (suma_exacta(tabla[columna]) if not tabla.empty
+                     else Decimal("0.00"))
+            if leido != esperado:
+                bloqueos["importe_distinto_" + campo] = 1
+    return bloqueos
+
+
+def seleccionar_origen() -> Origen:
+    """Elige y fija de dónde se lee, una sola vez por carga del dashboard.
+
+    Orden:
+
+      1. Si la raíz de publicación tiene selector, se usa la generación que
+         nombre. Es el camino normal con el ETL en marcha.
+      2. Si no hay selector pero sí tres CSV sueltos en esa carpeta, se leen
+         avisando de que no son una generación publicada. Es el modo de
+         desarrollo que había antes de T06, y sigue siendo útil para revisar
+         la interfaz con una salida copiada a mano.
+      3. Si no hay nada y la carpeta es la predeterminada, se usan las
+         fixtures en modo demostración.
+
+    La diferencia con el paso 2 del acuerdo de T06 es importante: aquí no se
+    sustituye una generación por CSV sueltos, porque solo se llega al paso 2
+    cuando **no hay** selector. Si el selector existe y señala algo que no se
+    puede usar, se informa del error y no se lee nada más.
+    """
+    raiz = raiz_de_publicacion()
+    configurada = bool(os.environ.get(config.VARIABLE_ENTORNO_DATOS))
+
+    if (raiz / config.ARCHIVO_SELECTOR).is_file():
+        identificador = leer_selector(raiz)
+        carpeta = raiz / config.DIRECTORIO_GENERACIONES / identificador
+        if carpeta.is_symlink() or not carpeta.is_dir():
+            raise SalidaInvalida(
+                "El selector señala la generación `{}`, y `{}` no es una "
+                "carpeta.\n\nNo se leen otros archivos en su lugar: hay que "
+                "revisar la publicación del ETL (issue #6)."
+                .format(identificador, carpeta.as_posix()))
+        manifiesto = comprobar_manifiesto(leer_manifiesto(carpeta),
+                                          identificador, carpeta)
+        return Origen(directorio=carpeta,
+                      identidad="generacion:" + identificador,
+                      modo="generacion", raiz=raiz,
+                      generacion=identificador, manifiesto=manifiesto)
+
+    if salida_iniciada(raiz):
+        huella = huella_contenido(raiz)
+        if not huella:
+            faltan = [nombre for nombre in config.ARCHIVOS.values()
+                      if not (raiz / nombre).is_file()]
+            raise SalidaInvalida(
+                "En `{}` hay CSV sueltos y falta {}.\n\nNi es una generación "
+                "publicada (no hay `{}`) ni está completa, así que no se "
+                "muestran cifras."
+                .format(raiz.as_posix(), ", ".join(faltan),
+                        config.ARCHIVO_SELECTOR))
+        return Origen(
+            directorio=raiz, identidad="sueltos:" + huella, modo="sueltos",
+            raiz=raiz,
+            aviso=("**CSV sueltos, no una generación publicada.** En `{}` no "
+                   "hay `{}`, así que no hay manifiesto con el que comprobar "
+                   "los archivos ni conciliar los importes. Sirve para "
+                   "revisar la interfaz; para dar una cifra por buena, usa "
+                   "una generación del ETL."
+                   .format(raiz.as_posix(), config.ARCHIVO_SELECTOR)))
+
+    if configurada:
+        raise SalidaNoDisponible(
+            "No hay datos válidos disponibles.\n\nEn `{}` no hay ni selector "
+            "`{}` ni los tres CSV. La carpeta la fija la variable `{}`; no se "
+            "pasa a los datos de demostración por su cuenta, porque quien la "
+            "ha configurado espera datos reales."
+            .format(raiz.as_posix(), config.ARCHIVO_SELECTOR,
+                    config.VARIABLE_ENTORNO_DATOS))
+
+    # Sin selector y sin CSV, quedan las fixtures. No es una sustitución
+    # silenciosa: el aviso empieza diciendo que no hay datos válidos, y la
+    # pantalla lo enseña antes que cualquier cifra.
+    return Origen(directorio=config.DIRECTORIO_FIXTURES,
+                  identidad="demo:" + huella_contenido(
+                      config.DIRECTORIO_FIXTURES),
+                  modo="demo", raiz=raiz,
+                  aviso=("**{}**\n\nLo que se ve son las fixtures ficticias de "
+                         "`dashboard/fixtures/`, no Olist: sirven para revisar "
+                         "la interfaz mientras el ETL no publica su primera "
+                         "salida.".format(sin_generacion_valida(raiz))))
 
 
 def fecha_de_la_salida(directorio: Path, manifiesto: dict | None) -> str:
@@ -346,29 +632,43 @@ def fecha_de_la_salida(directorio: Path, manifiesto: dict | None) -> str:
     return pd.Timestamp(marca, unit="s").strftime("%Y-%m-%d %H:%M")
 
 
-def leer_salida(directorio: Path) -> dict:
+def leer_salida(directorio: Path, modo: str = "generacion") -> dict:
     """Lee y comprueba una generación completa. Solo pandas.
 
-    Devuelve las tres tablas, la fecha de los datos y las advertencias, o
-    lanza `SalidaNoDisponible` si no hay nada legible.
+    Devuelve las tres tablas, la fecha de los datos, las advertencias y el
+    manifiesto, o lanza `SalidaNoDisponible` si no hay nada que se pueda
+    mostrar.
+
+    Con `modo="generacion"` se comprueban además los hashes del manifiesto y
+    se concilian filas e importes. Con CSV sueltos o fixtures no hay
+    manifiesto, y se comprueba solo lo que dice el contrato de datos.
     """
     carpeta = Path(directorio)
-    if not identidad_salida(carpeta):
+    manifiesto: dict = {}
+
+    if modo == "generacion":
+        manifiesto = comprobar_manifiesto(leer_manifiesto(carpeta),
+                                          carpeta.name, carpeta)
+        comprobar_archivos(carpeta, manifiesto)
+    else:
         faltan = [nombre for nombre in config.ARCHIVOS.values()
                   if not (carpeta / nombre).is_file()]
         if len(faltan) == len(config.ARCHIVOS):
             raise SalidaNoDisponible(
-                "Todavía no hay ninguna salida en {}.\n"
-                "Hacen falta estos tres archivos: {}.".format(
+                "No hay datos válidos disponibles.\n\nTodavía no hay ninguna "
+                "salida en {}. Hacen falta estos tres archivos: {}.".format(
                     carpeta, ", ".join(faltan)))
-        raise SalidaNoDisponible(
-            "La salida de {} está incompleta: falta {}.\n"
-            "Puede ser una generación a medio escribir. El dashboard no lee "
-            "una salida parcial, porque mezclaría dos ejecuciones.".format(
-                carpeta, ", ".join(faltan)))
+        if faltan:
+            raise SalidaNoDisponible(
+                "La salida de {} está incompleta: falta {}.\n"
+                "Puede ser una generación a medio escribir. El dashboard no "
+                "lee una salida parcial, porque mezclaría dos ejecuciones."
+                .format(carpeta, ", ".join(faltan)))
 
     tres = leer_todas(carpeta)
     bloqueos, avisos = revisar_salida(tres)
+    if manifiesto:
+        bloqueos.update(conciliar_con_manifiesto(tres, manifiesto))
     if bloqueos:
         detalle = "\n".join("  - {}: {}".format(nombre, cuantos)
                             for nombre, cuantos in sorted(bloqueos.items()))
@@ -379,7 +679,6 @@ def leer_salida(directorio: Path) -> dict:
             "veces, y un pago sin pedido sumaría un importe que no pertenece "
             "a la selección.".format(carpeta, detalle))
 
-    manifiesto = leer_manifiesto(carpeta) or {}
     advertencias_etl = manifiesto.get("advertencias")
     if isinstance(advertencias_etl, dict):
         avisos.update(advertencias_etl)
@@ -388,4 +687,5 @@ def leer_salida(directorio: Path) -> dict:
         "tablas": tres,
         "fecha_datos": fecha_de_la_salida(carpeta, manifiesto),
         "advertencias": avisos,
+        "manifiesto": manifiesto,
     }

@@ -1,12 +1,9 @@
-"""Configuración del dashboard — issue #7 (T07).
+"""Configuración del dashboard — issues #7 y #8 (T07/T08).
 
-TODO lo provisional del dashboard vive en este archivo. Si David o Juan Carlos
-cierran un nombre o una ruta distinta, se cambia aquí y nada más.
-
-  - DIRECTORIO_SALIDA  -> lo cierra T02 (#2), "Estructura"
-  - PEDIDOS/ARTICULOS/PAGOS -> los cierra T01 (#1), contrato de datos
-  - ARCHIVO_MANIFIESTO -> lo cierra T06 (#6); hoy dice "manifiesto/puntero",
-    sin decidir. Ver data_loader.identidad_salida().
+Los nombres de columna salen del contrato de datos (T01, #1) y las rutas de
+publicación del acuerdo físico de T06 (#6), recogido en
+`docs/development.md#publicacion-csv`. Ninguno de los dos se decide aquí: si
+uno cambia, se ajusta este archivo y nada más.
 """
 
 from pathlib import Path
@@ -17,7 +14,8 @@ RAIZ_DASHBOARD = Path(__file__).resolve().parent
 # interfaz lo anuncia (criterio de T07: "datos ficticios claramente identificados").
 DIRECTORIO_FIXTURES = RAIZ_DASHBOARD / "fixtures"
 
-# Salida real del ETL. PROVISIONAL: la ruta definitiva la fija T02.
+# Raíz de publicación del ETL. Dentro van el selector y las generaciones,
+# no los CSV: el acuerdo de T06 está unas líneas más abajo.
 DIRECTORIO_SALIDA = Path("output")
 
 # Variable de entorno para apuntar a otra carpeta sin tocar el código.
@@ -29,12 +27,50 @@ ARCHIVOS = {
     "pagos": "pagos.csv",
 }
 
-# PROVISIONAL: nombre del archivo que marca una generación completa (T06).
+# ---------------------------------------------------------------------------
+# Protocolo físico de publicación — T06 (#6), «Acuerdo de publicación y
+# lectura de CSV» en docs/development.md. Esto ya no es una propuesta: es lo
+# que escribe `etl/publication/store.py`.
+#
+#   output/
+#   ├── actual.json              {"generacion": "<id>"}
+#   └── generaciones/
+#       └── <id>/
+#           ├── pedidos.csv
+#           ├── articulos.csv
+#           ├── pagos.csv
+#           └── _manifiesto.json
+#
+# Una **generación** es el conjunto de tres CSV validados en una misma
+# ejecución. `actual.json` solo dice cuál está activa; no es una prueba de
+# validación ni un dato de negocio.
+# ---------------------------------------------------------------------------
+
+ARCHIVO_SELECTOR = "actual.json"
+DIRECTORIO_GENERACIONES = "generaciones"
 ARCHIVO_MANIFIESTO = "_manifiesto.json"
+
+# El mismo identificador que acepta el publicador: minúsculas ASCII, números,
+# guion y guion bajo, empezando por letra o número. Ni barras, ni puntos, ni
+# rutas: el selector nombra una carpeta dentro de `generaciones/`, y nada más.
+PATRON_GENERACION = r"[a-z0-9][a-z0-9_-]{0,127}"
+
+# Versión del manifiesto que este lector sabe interpretar. Si T06 publica otra,
+# el dashboard lo dice en vez de leer campos que quizá signifiquen otra cosa.
+VERSION_MANIFIESTO = 1
+
+# Los importes que el manifiesto registra, y la columna interna que los suma
+# en el dashboard. Sirven para conciliar: si la suma del CSV no coincide con la
+# que T06 validó contra el origen, las cifras no se muestran.
+TOTALES_MANIFIESTO = {
+    "pagos.payment_value": ("pagos", "importe"),
+    "articulos.price": ("articulos", "precio"),
+    "articulos.freight_value": ("articulos", "flete"),
+}
 
 # ---------------------------------------------------------------------------
 # Nombres de columna.  Izquierda: nombre interno, estable, usado en todo el
-# dashboard.  Derecha: nombre en el CSV, PROVISIONAL hasta que T01 lo cierre.
+# dashboard.  Derecha: el nombre en el CSV, que fija el contrato de T01.
 # ---------------------------------------------------------------------------
 
 # El orden sigue el de las tablas del contrato, para que se puedan comparar
@@ -134,6 +170,29 @@ ETIQUETA_SIN_CATEGORIA = "Sin categoría"   # literal del contrato
 #   «No disponible»  hay pedidos, pero ningún registro de pago
 ETIQUETA_SIN_DATOS = "Sin datos"
 ETIQUETA_NO_DISPONIBLE = "No disponible"
+
+# Advertencias de calidad: la izquierda es la clave que escribe el ETL en el
+# manifiesto (T06) o la que calcula el propio dashboard al leer; la derecha, la
+# frase que se muestra. Una clave que no esté aquí se muestra tal cual, para
+# que una advertencia nueva de T06 se vea en vez de desaparecer.
+ETIQUETAS_ADVERTENCIAS = {
+    "pedidos_sin_pago": "pedidos sin ningún registro de pago",
+    "pedidos_excluidos_retrasos":
+        "pedidos fuera del cálculo de retraso por fechas ausentes o "
+        "incoherentes",
+    "articulos_sin_categoria": "artículos sin categoría",
+    "articulos_sin_traduccion": "artículos con categoría sin traducir",
+    "traduccion_sin_categoria":
+        "artículos con traducción pero sin categoría original (incoherencia "
+        "del origen, pendiente de investigar)",
+    "pagos_con_cuotas_cero": "registros de pago con cero cuotas",
+    "pagos_cero": "registros de pago de importe cero",
+    "pagos_tipo_no_definido":
+        "registros con un medio de pago no definido o nuevo",
+    "diferencias_pagos_productos_flete":
+        "pedidos donde el pago no coincide con productos más flete (ya pasa "
+        "en el origen; no es un error del cálculo)",
+}
 
 # Los dos grupos del gráfico de clientes. Aquí y no en cada módulo, para que
 # el cálculo y la leyenda no puedan dejar de coincidir.
