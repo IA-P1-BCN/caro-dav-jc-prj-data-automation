@@ -166,7 +166,7 @@ tasks:
       - '{{.VENV_PYTHON}} -B tools/python_checks.py manual'
 
   spec:check:
-    desc: "Validate OpenSpec with the locally installed pinned CLI (npm ci beforehand)"
+    desc: "Validate OpenSpec with the locally installed pinned CLI (npm ci --ignore-scripts beforehand)"
     cmds:
       - npm run spec:check
 

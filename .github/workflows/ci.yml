@@ -63,8 +63,16 @@ jobs:
         run: python -B etl/tests/integration_mysql.py --project .
 
   specs:
-    name: OpenSpec
-    runs-on: ubuntu-latest
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: OpenSpec
+          - os: windows-latest
+            name: OpenSpec / Windows
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
       OPENSPEC_TELEMETRY: '0'
@@ -77,4 +85,6 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run tooling:test
       - run: npm run spec:check
+      - run: npm audit --audit-level=high

@@ -28,7 +28,8 @@ Acordado en las issues #1–#10 y ampliación T11 (#14). Lo marcado *(pendiente)
 - T11 controla `analysis/` y `docs/verification/T11.md`. T02 controla herramientas comunes,
   versiones, AGENTS.md y CI. Cada sesión usa su worktree y `.venv`; README y bitácora se editan
   coordinadamente. No crear otra definición de datos/KPIs fuera de la especificación T01.
-- Pruebas nuevas del tooling común: `tests/python/`. Se conservan las pruebas existentes de
+- Pruebas nuevas del tooling común: `tests/python/` (Python) y `tests/tooling/` (Node/OpenSpec).
+  Se conservan las pruebas existentes de
   `dashboard/tests/`, T01 en `docs/verification/` y Bats en `tests/scripts/`, sin mover trabajo de
   otros integrantes. `pyproject.toml` define la colección Python autorizada; comandos en
   [development.md](../development.md).

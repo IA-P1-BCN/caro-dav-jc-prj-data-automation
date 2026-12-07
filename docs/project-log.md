@@ -110,6 +110,24 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
 - Pendientes: revisión del consumidor, desarrollo y pruebas del protocolo en sus issues,
   registro de revisión manual T02 e integración autorizada separadamente.
 
+## 2026-12-03 · T02: reparación local de dependencia vulnerable
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. Mantenimiento autorizado
+  separado de T06 en `fix/2-openspec-security-dependencies`, base main `f87d054`. T02 #2
+  cerrada/Done; no se reabre ni modifica su tarjeta. T06 publicada en `1f7145c`, sin PR.
+- Aviso oficial confirmado: `GHSA-ghv9-86vm-4v8m`, ejecución de comandos mediante argumentos
+  batch Windows en cross-spawn vulnerable. No hay evidencia de explotación en el proyecto.
+- Se probó OpenSpec 2.3.0: valida, pero introduce tres entradas altas por skills/tar y cambia
+  requisito Node. Se descartó esa migración. Solución acotada: OpenSpec conservado y override
+  de cross-spawn 7.1.2; lock cambia solo esa distribución. Sin `audit fix --force`.
+- Resultado macOS Node 26.11.1: instalación desde lock y audit con cero avisos conocidos,
+  tres regresiones correctas, batch Windows omitido explícitamente, dos cambios OpenSpec
+  válidos. CI ampliada localmente para probar OpenSpec/argumentos y audit en Linux/Windows.
+- Procedimiento y límites en `docs/verification/T02.md#reparacion-seguridad-openspec`.
+  El usuario autoriza CP y PR con revisión de Caro (@carovasq), sin merge. Pendiente observar
+  Windows/Node 24 remoto y revisión humana; sin cambios
+  de Python/ETL/dashboard/datos. Automatización Project incompleta, sin activación.
+
 ## 2026-12-03 · T05: actualización desde las últimas PR integradas
 
 - Solicitud: continuar T05 desde main actualizado, sin perder la preparación local existente.
@@ -211,3 +229,24 @@ de T01 y T03 se conserva en sus documentos; no se inventan fechas/aprobaciones r
   del callback T05, sin incorporar sus commits. No se autoriza merge ni cierre de issues.
 - Se observará CI de la cabecera nueva, incluida Docker/MySQL, sin reutilizar como actual
   la CI de `ab1d992`. Los resultados locales y Olist están identificados en el manual T05/T06.
+
+## 2026-12-07 · T02 / PR #19: conflicto y correcciones de revisión de apoyo
+
+- David Lafuente (@davidlafuentem), con asistencia de OpenCode. Se atiende el comentario de
+  Juan Carlos (@jcxk): actualización local desde main `3236e81`, conservando las entradas T02
+  y T05 completas. Fusión preparada sin commit sobre `5ba629f`, sin reescritura de historia.
+- La guarda anterior aceptaba cross-spawn 7.1.0/7.1.1. Regresión nueva reproducida con fallo
+  en 7.1.0 antes de corregirla; ahora exige >=7.1.2 estable dentro de la rama 7. Override/lock
+  intactos. Se precisan notas upstream, comandos seguros y ubicación de pruebas Node.
+- Local macOS: cuatro tests Node correctos y uno Windows omitido; npm audit sin avisos conocidos,
+  tres cambios OpenSpec válidos, 131 tests Python y Ruff correctos. Entorno dev exclusivo desde
+  lock; primer setup sin Python 3.12 en PATH corregido seleccionando el intérprete existente.
+- Workflow combinado conserva Docker/MySQL de T05: ahora hay cinco jobs. CI nueva, Windows,
+  Docker/MySQL de esta revisión y aprobación de Carolay pendientes; la CI verde anterior no
+  valida estos cambios. Pasos y evidencia en `docs/verification/T02.md`.
+- Sin commit/push, comentarios remotos, merge o cambio de tarjetas. Automatización Project
+  incompleta; no se implementa dentro de este mantenimiento. PR #20/T06 permanece separada.
+- Tras la preparación y sus pruebas, el usuario autoriza CP en la rama existente de PR #19:
+  commit de integración local y correcciones, push normal y observación de los cinco controles
+  de CI para la nueva cabecera. Sin publicación de comentarios ni merge; revisión de Carolay
+  todavía pendiente. No se atribuye a esta revisión la CI verde de la cabecera anterior.
